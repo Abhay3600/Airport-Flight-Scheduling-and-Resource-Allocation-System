@@ -1,5 +1,7 @@
 # Flight Scheduling and Resource Allocation System
 
+[![CI](https://github.com/Abhay3600/Airport-Flight-Scheduling-and-Resource-Allocation-System/actions/workflows/ci.yml/badge.svg)](https://github.com/Abhay3600/Airport-Flight-Scheduling-and-Resource-Allocation-System/actions/workflows/ci.yml)
+
 Team 13 · Theme 03 (Constraint-based timetable scheduling) · Guide: Prof. Vidya Handur
 
 Compares standard Ration-by-Schedule (RBS) with passenger-weighted RBS after a runway capacity drop, on synthetic single-airport data. The specification is [PRD.md](PRD.md).
