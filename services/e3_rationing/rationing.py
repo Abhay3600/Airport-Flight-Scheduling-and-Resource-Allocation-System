@@ -1,4 +1,4 @@
-"""E3 - Capacity-Drop Slot Rationing Engine (owner: Pranav).
+"""E3 - Capacity-Drop Slot Rationing Engine (owner: Pranav). PRD §5.1 and §9.
 
 Pipe and filter: validate -> affected flights + free unit slots -> standard RBS (greedy)
 -> weighted RBS (Hungarian) -> airline-share check -> share-constrained SCIP only if needed -> results.
@@ -104,7 +104,7 @@ def weighted_rbs(affected: list[Flight], unit: list[UnitSlot], b: int, D: int) -
 
 
 def airline_delays(assign: dict[int, UnitSlot | None], flights: dict[int, Flight]) -> dict[int, int]:
-    """Delay minutes per airline over the affected, assigned flights (share-shift basis)."""
+    """Delay minutes per airline over the affected, assigned flights (share-shift basis, PRD §5.1)."""
     per: dict[int, int] = {}
     for fid, u in assign.items():
         if u is not None:
@@ -125,7 +125,7 @@ def share_constrained(
     node_limit: int = NODE_LIMIT,
     time_limit_ms: int = TIME_LIMIT_MS,
 ) -> tuple[dict[int, UnitSlot | None], str, list[str]]:
-    """Same assignment problem (aggregated per runway-bin) plus, for every airline a:
+    """Same assignment problem (aggregated per runway-bin) plus, for every airline a (PRD §9):
          (s_a - m) * D_tot <= D_a <= (s_a + m) * D_tot,   s_a = S_a / S_tot (standard-RBS share),
        m = tol/100 minus a 0.001 pp safety margin. This is |D_a/D_tot - s_a| <= tol/100 multiplied by D_tot,
        so it is linear. Standard RBS always satisfies it (shift 0), so it is the starting hint."""
