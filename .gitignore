@@ -59,3 +59,9 @@ desktop.ini
 # Logs
 # ==========================================
 *.log
+
+# ==========================================
+# Gate and sprint submissions (contain roll numbers; kept local only)
+# ==========================================
+documents/*
+!documents/complexity_e3.md
