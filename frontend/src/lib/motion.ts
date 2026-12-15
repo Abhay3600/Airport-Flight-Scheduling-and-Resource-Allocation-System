@@ -11,7 +11,7 @@ const MOTION_OK = '(prefers-reduced-motion: no-preference)';
 
 /**
  * Calm entrance for data screens: children marked [data-enter] fade and rise once on load.
- * ui-ux-pro-max: power2.out, no overshoot on informational UI, at most ~8 staggered items,
+ * Easing is power2.out, no overshoot on informational UI, at most ~8 staggered items,
  * and nothing moves under reduced motion (content is simply shown).
  */
 export function useEntrance(scope: RefObject<HTMLElement>, deps: unknown[] = []) {
