@@ -62,5 +62,5 @@ frontend/          React + Vite: landing page, console, dashboard
 scripts/           init_env, seed_users, start_all, demo_data, evaluate_disruptions
 tests/             pytest suite
 results/           saved FR-S1 evaluation output
-documents/         Gate0/Gate1/sprint1 sources, E3 complexity write-up
+documents/         E3 complexity write-up (FR-C1)
 ```

@@ -1,7 +1,7 @@
 # PRD — Flight Scheduling and Resource Allocation System
 
 **Team 13** · Theme 03 – Constraint-based Timetable Scheduling · Guide: Prof. Vidya Handur
-**Sources:** `documents/Gate0.md`, `Gate0_slides.md`, `Gate1.md`, `Gate1_slides.md`, `sprint1.md`
+**Sources:** the team's Gate0, Gate1 and Sprint 1 submissions (kept outside this repository)
 **Status:** Draft v1 (2026-11-18). Waiting for team approval before any code is written.
 
 **Legend**
@@ -65,7 +65,7 @@ We will build a single-airport system that:
 | UC-06 | Coordinator | As a coordinator, I want to reopen or repeat a past run so that I can check the results again later. | FR-10, NFR-02 |
 | UC-07 | Coordinator | As a coordinator, I want to delete a scenario so that I can keep the list tidy. | FR-02 |
 
-The main flows and exception flows are exactly as written in `Gate1.md`, Evidence 2. They are not repeated here.
+The main flows and exception flows are exactly as written in the Gate1 submission, Evidence 2. They are not repeated here.
 
 ## 5. Functional Requirements (MoSCoW)
 
