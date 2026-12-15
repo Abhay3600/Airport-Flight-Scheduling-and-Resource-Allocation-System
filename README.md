@@ -37,6 +37,22 @@ Logins: `coordinator` (Slot Coordinator, full access) and `scheduler` (Airline S
 
 Frontend without a backend (fake data, for UI work only): `npm run dev:mock`.
 
+## Configuration
+
+`scripts/init_env.py` writes `.env` from `.env.example` with random secrets. Variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `JWT_SECRET` | (generated) | Signs login tokens issued by E4 |
+| `SERVICE_KEY` | (generated) | Shared key E4 uses to call E1-E3 |
+| `DB_PATH` | `data/app.db` | SQLite database file |
+| `TOKEN_MINUTES` | `60` | Login token lifetime |
+| `SEED_COORDINATOR_PASSWORD` | (generated) | Password for the `coordinator` login |
+| `SEED_SCHEDULER_PASSWORD` | (generated) | Password for the `scheduler` login |
+| `E1_URL` / `E2_URL` / `E3_URL` | `http://127.0.0.1:8001` … `8003` | Internal engine addresses |
+
+Environment variables set in the shell override `.env`.
+
 ## Tests
 
 ```powershell
