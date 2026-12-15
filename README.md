@@ -41,7 +41,16 @@ Frontend without a backend (fake data, for UI work only): `npm run dev:mock`.
 py -3.12 -m uv run pytest
 ```
 
-97 tests map to the PRD test IDs (TC-FR-01 … TC-NFR-04): seed reproducibility, integrity rollback, brute-force optimum on 6-flight instances, arrival order, the 10-affected / 6-slot shortfall, weighted ≤ standard, share shift ≤ tolerance, injected verifier violations, 401/403 on every protected route, Run All timing and re-run reproducibility.
+105 tests map to the PRD test IDs (TC-FR-01 … TC-NFR-04, TC-FR-S1): seed reproducibility, integrity rollback, brute-force optimum on 6-flight instances, arrival order, the 10-affected / 6-slot shortfall, weighted ≤ standard, share shift ≤ tolerance, injected verifier violations, 401/403 on every protected route, Run All timing and re-run reproducibility.
+
+## Evaluation and documentation
+
+```powershell
+py -3.12 -m uv run python scripts/evaluate_disruptions.py   # FR-S1: 5 disruption levels x 5 seeds, no servers needed
+```
+
+Results are saved to `results/disruption_eval.md` (tables) and `results/disruption_eval.json` (full numbers).
+The E3 complexity analysis (FR-C1) is in `documents/complexity_e3.md`.
 
 ## Layout
 
@@ -50,6 +59,8 @@ services/common/   shared contracts (models.py), slot maths (slots.py), fairness
 services/e1..e4/   one FastAPI app per engine; E1-E3 are internal (service key), E4 is the public API
 db/schema.sql      relational schema (PRD §10)
 frontend/          React + Vite: landing page, console, dashboard
-scripts/           init_env, seed_users, start_all, demo_data
+scripts/           init_env, seed_users, start_all, demo_data, evaluate_disruptions
 tests/             pytest suite
+results/           saved FR-S1 evaluation output
+documents/         Gate0/Gate1/sprint1 sources, E3 complexity write-up
 ```

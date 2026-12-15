@@ -1,0 +1,1339 @@
+{
+  "generated_at": "2026-12-15T17:02:15.519937+00:00",
+  "parameters": {
+    "flights": 200,
+    "airlines": 5,
+    "runways": 2,
+    "seeds": [
+      42,
+      1,
+      2,
+      3,
+      4
+    ],
+    "max_delay": 120,
+    "tolerance": 5.0,
+    "historic_weight": 3.0
+  },
+  "results": [
+    {
+      "seed": 42,
+      "dataset_hash": "a1432ab86f26221e5731d40c4cc32a4e6be701250c573f0df1ab75b3673e9148",
+      "declared_rates": {
+        "RW01": 36,
+        "RW02": 24
+      },
+      "baseline_status": "OPTIMAL",
+      "baseline": {
+        "total_flight_delay": 0,
+        "total_passenger_delay": 0,
+        "max_flight_delay": 0,
+        "runway_utilization": 20.8333,
+        "runtime_ms": 92,
+        "unassigned_count": 0,
+        "unassigned_passengers": 0,
+        "delay_per_airline": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        },
+        "violations": []
+      },
+      "event_runway": "RW01",
+      "event_start": 480,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "75% for 1 h",
+          "reduced_rate": 27,
+          "start": 480,
+          "end": 540,
+          "affected_count": 27,
+          "standard_rbs": {
+            "total_flight_delay": 32,
+            "total_passenger_delay": 2907,
+            "max_flight_delay": 11,
+            "runway_utilization": 21.097,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 0,
+              "2": 0,
+              "3": 28,
+              "4": 0,
+              "5": 4
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 32,
+            "total_passenger_delay": 2907,
+            "max_flight_delay": 11,
+            "runway_utilization": 21.097,
+            "runtime_ms": 30,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 0,
+              "2": 0,
+              "3": 28,
+              "4": 0,
+              "5": 4
+            },
+            "violations": [],
+            "airline_share_shift": 0.0,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L2",
+          "label": "50% for 1 h",
+          "reduced_rate": 18,
+          "start": 480,
+          "end": 540,
+          "affected_count": 27,
+          "standard_rbs": {
+            "total_flight_delay": 123,
+            "total_passenger_delay": 15222,
+            "max_flight_delay": 15,
+            "runway_utilization": 21.2766,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 0,
+              "2": 26,
+              "3": 40,
+              "4": 30,
+              "5": 27
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 125,
+            "total_passenger_delay": 14628,
+            "max_flight_delay": 22,
+            "runway_utilization": 21.2766,
+            "runtime_ms": 285,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 0,
+              "2": 26,
+              "3": 43,
+              "4": 30,
+              "5": 26
+            },
+            "violations": [],
+            "airline_share_shift": 1.8797,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L3",
+          "label": "25% for 1 h",
+          "reduced_rate": 9,
+          "start": 480,
+          "end": 540,
+          "affected_count": 27,
+          "standard_rbs": {
+            "total_flight_delay": 369,
+            "total_passenger_delay": 46943,
+            "max_flight_delay": 27,
+            "runway_utilization": 21.4592,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 41,
+              "2": 41,
+              "3": 100,
+              "4": 88,
+              "5": 99
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 380,
+            "total_passenger_delay": 35878,
+            "max_flight_delay": 56,
+            "runway_utilization": 21.4592,
+            "runtime_ms": 300,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 57,
+              "2": 26,
+              "3": 115,
+              "4": 74,
+              "5": 108
+            },
+            "violations": [],
+            "airline_share_shift": 4.3746,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L4",
+          "label": "Closed for 1 h",
+          "reduced_rate": 0,
+          "start": 480,
+          "end": 540,
+          "affected_count": 27,
+          "standard_rbs": {
+            "total_flight_delay": 787,
+            "total_passenger_delay": 102401,
+            "max_flight_delay": 44,
+            "runway_utilization": 21.645,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 144,
+              "2": 86,
+              "3": 160,
+              "4": 178,
+              "5": 219
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 787,
+            "total_passenger_delay": 86516,
+            "max_flight_delay": 74,
+            "runway_utilization": 21.645,
+            "runtime_ms": 86,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 144,
+              "2": 56,
+              "3": 190,
+              "4": 148,
+              "5": 249
+            },
+            "violations": [],
+            "airline_share_shift": 3.8119,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L5",
+          "label": "Closed for 3 h",
+          "reduced_rate": 0,
+          "start": 480,
+          "end": 660,
+          "affected_count": 48,
+          "standard_rbs": {
+            "total_flight_delay": 1585,
+            "total_passenger_delay": 214363,
+            "max_flight_delay": 49,
+            "runway_utilization": 23.4742,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 366,
+              "2": 216,
+              "3": 267,
+              "4": 299,
+              "5": 437
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 1608,
+            "total_passenger_delay": 147836,
+            "max_flight_delay": 119,
+            "runway_utilization": 23.4742,
+            "runtime_ms": 396,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 339,
+              "2": 144,
+              "3": 342,
+              "4": 284,
+              "5": 499
+            },
+            "violations": [],
+            "airline_share_shift": 4.6725,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "dataset_hash": "4afe7c5ad7a33f54de542cdaea042615f5743fdd214abdea1d71a389f811c93e",
+      "declared_rates": {
+        "RW01": 24,
+        "RW02": 36
+      },
+      "baseline_status": "OPTIMAL",
+      "baseline": {
+        "total_flight_delay": 5,
+        "total_passenger_delay": 560,
+        "max_flight_delay": 2,
+        "runway_utilization": 20.8333,
+        "runtime_ms": 56,
+        "unassigned_count": 0,
+        "unassigned_passengers": 0,
+        "delay_per_airline": {
+          "1": 0,
+          "2": 1,
+          "3": 2,
+          "4": 0,
+          "5": 2
+        },
+        "violations": []
+      },
+      "event_runway": "RW02",
+      "event_start": 1020,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "75% for 1 h",
+          "reduced_rate": 27,
+          "start": 1020,
+          "end": 1080,
+          "affected_count": 27,
+          "standard_rbs": {
+            "total_flight_delay": 92,
+            "total_passenger_delay": 12891,
+            "max_flight_delay": 18,
+            "runway_utilization": 21.097,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 23,
+              "2": 19,
+              "3": 19,
+              "4": 10,
+              "5": 21
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 104,
+            "total_passenger_delay": 9380,
+            "max_flight_delay": 28,
+            "runway_utilization": 21.097,
+            "runtime_ms": 67,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 28,
+              "2": 19,
+              "3": 19,
+              "4": 10,
+              "5": 28
+            },
+            "violations": [],
+            "airline_share_shift": 4.1176,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L2",
+          "label": "50% for 1 h",
+          "reduced_rate": 18,
+          "start": 1020,
+          "end": 1080,
+          "affected_count": 27,
+          "standard_rbs": {
+            "total_flight_delay": 230,
+            "total_passenger_delay": 33424,
+            "max_flight_delay": 28,
+            "runway_utilization": 21.2766,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 53,
+              "2": 34,
+              "3": 19,
+              "4": 33,
+              "5": 91
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 237,
+            "total_passenger_delay": 25508,
+            "max_flight_delay": 37,
+            "runway_utilization": 21.2766,
+            "runtime_ms": 90,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 53,
+              "2": 34,
+              "3": 19,
+              "4": 33,
+              "5": 98
+            },
+            "violations": [],
+            "airline_share_shift": 1.7898,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L3",
+          "label": "25% for 1 h",
+          "reduced_rate": 9,
+          "start": 1020,
+          "end": 1080,
+          "affected_count": 27,
+          "standard_rbs": {
+            "total_flight_delay": 379,
+            "total_passenger_delay": 52724,
+            "max_flight_delay": 34,
+            "runway_utilization": 21.4592,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 67,
+              "2": 49,
+              "3": 19,
+              "4": 78,
+              "5": 166
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 387,
+            "total_passenger_delay": 46583,
+            "max_flight_delay": 40,
+            "runway_utilization": 21.4592,
+            "runtime_ms": 62,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 53,
+              "2": 64,
+              "3": 19,
+              "4": 93,
+              "5": 158
+            },
+            "violations": [],
+            "airline_share_shift": 4.0056,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L4",
+          "label": "Closed for 1 h",
+          "reduced_rate": 0,
+          "start": 1020,
+          "end": 1080,
+          "affected_count": 27,
+          "standard_rbs": {
+            "total_flight_delay": 636,
+            "total_passenger_delay": 92192,
+            "max_flight_delay": 44,
+            "runway_utilization": 21.645,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 97,
+              "2": 124,
+              "3": 67,
+              "4": 147,
+              "5": 201
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 649,
+            "total_passenger_delay": 81655,
+            "max_flight_delay": 59,
+            "runway_utilization": 21.645,
+            "runtime_ms": 34,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 126,
+              "2": 139,
+              "3": 45,
+              "4": 138,
+              "5": 201
+            },
+            "violations": [],
+            "airline_share_shift": 4.1748,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L5",
+          "label": "Closed for 3 h",
+          "reduced_rate": 0,
+          "start": 1020,
+          "end": 1200,
+          "affected_count": 58,
+          "standard_rbs": {
+            "total_flight_delay": 2746,
+            "total_passenger_delay": 376128,
+            "max_flight_delay": 76,
+            "runway_utilization": 23.4742,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 235,
+              "2": 530,
+              "3": 603,
+              "4": 697,
+              "5": 681
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 2760,
+            "total_passenger_delay": 308581,
+            "max_flight_delay": 120,
+            "runway_utilization": 23.4742,
+            "runtime_ms": 161,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 339,
+              "2": 530,
+              "3": 491,
+              "4": 584,
+              "5": 816
+            },
+            "violations": [],
+            "airline_share_shift": 4.7655,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "seed": 2,
+      "dataset_hash": "f2042e65051e846257d1dfab8f96d79e9d95c351ce583e665c3c11c445cbc145",
+      "declared_rates": {
+        "RW01": 24,
+        "RW02": 24
+      },
+      "baseline_status": "OPTIMAL",
+      "baseline": {
+        "total_flight_delay": 13,
+        "total_passenger_delay": 1992,
+        "max_flight_delay": 6,
+        "runway_utilization": 26.0417,
+        "runtime_ms": 109,
+        "unassigned_count": 0,
+        "unassigned_passengers": 0,
+        "delay_per_airline": {
+          "1": 6,
+          "2": 2,
+          "3": 2,
+          "4": 2,
+          "5": 1
+        },
+        "violations": []
+      },
+      "event_runway": "RW01",
+      "event_start": 480,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "75% for 1 h",
+          "reduced_rate": 18,
+          "start": 480,
+          "end": 540,
+          "affected_count": 21,
+          "standard_rbs": {
+            "total_flight_delay": 87,
+            "total_passenger_delay": 10077,
+            "max_flight_delay": 16,
+            "runway_utilization": 26.3158,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 36,
+              "2": 3,
+              "3": 11,
+              "4": 10,
+              "5": 27
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 88,
+            "total_passenger_delay": 10037,
+            "max_flight_delay": 16,
+            "runway_utilization": 26.3158,
+            "runtime_ms": 601,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 36,
+              "2": 4,
+              "3": 11,
+              "4": 10,
+              "5": 27
+            },
+            "violations": [],
+            "airline_share_shift": 1.1901,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L2",
+          "label": "50% for 1 h",
+          "reduced_rate": 12,
+          "start": 480,
+          "end": 540,
+          "affected_count": 21,
+          "standard_rbs": {
+            "total_flight_delay": 215,
+            "total_passenger_delay": 27539,
+            "max_flight_delay": 22,
+            "runway_utilization": 26.455,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 81,
+              "2": 16,
+              "3": 37,
+              "4": 24,
+              "5": 57
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 230,
+            "total_passenger_delay": 19050,
+            "max_flight_delay": 50,
+            "runway_utilization": 26.455,
+            "runtime_ms": 109,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 81,
+              "2": 13,
+              "3": 49,
+              "4": 25,
+              "5": 62
+            },
+            "violations": [],
+            "airline_share_shift": 4.1905,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L3",
+          "label": "25% for 1 h",
+          "reduced_rate": 6,
+          "start": 480,
+          "end": 540,
+          "affected_count": 21,
+          "standard_rbs": {
+            "total_flight_delay": 633,
+            "total_passenger_delay": 75041,
+            "max_flight_delay": 44,
+            "runway_utilization": 26.738,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 186,
+              "2": 106,
+              "3": 120,
+              "4": 99,
+              "5": 122
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 646,
+            "total_passenger_delay": 56377,
+            "max_flight_delay": 77,
+            "runway_utilization": 26.738,
+            "runtime_ms": 51,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 171,
+              "2": 105,
+              "3": 148,
+              "4": 85,
+              "5": 137
+            },
+            "violations": [],
+            "airline_share_shift": 3.9839,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L4",
+          "label": "Closed for 1 h",
+          "reduced_rate": 0,
+          "start": 480,
+          "end": 540,
+          "affected_count": 21,
+          "standard_rbs": {
+            "total_flight_delay": 900,
+            "total_passenger_delay": 108341,
+            "max_flight_delay": 54,
+            "runway_utilization": 26.8817,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 231,
+              "2": 136,
+              "3": 180,
+              "4": 129,
+              "5": 224
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 901,
+            "total_passenger_delay": 89619,
+            "max_flight_delay": 83,
+            "runway_utilization": 26.8817,
+            "runtime_ms": 27,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 201,
+              "2": 151,
+              "3": 223,
+              "4": 144,
+              "5": 182
+            },
+            "violations": [],
+            "airline_share_shift": 4.7768,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L5",
+          "label": "Closed for 3 h",
+          "reduced_rate": 0,
+          "start": 480,
+          "end": 660,
+          "affected_count": 36,
+          "standard_rbs": {
+            "total_flight_delay": 1865,
+            "total_passenger_delay": 239519,
+            "max_flight_delay": 76,
+            "runway_utilization": 28.7356,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 528,
+              "2": 297,
+              "3": 376,
+              "4": 315,
+              "5": 349
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 1876,
+            "total_passenger_delay": 172347,
+            "max_flight_delay": 119,
+            "runway_utilization": 28.7356,
+            "runtime_ms": 4,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 550,
+              "2": 372,
+              "3": 344,
+              "4": 228,
+              "5": 382
+            },
+            "violations": [],
+            "airline_share_shift": 4.7489,
+            "solver_status": "OPTIMAL",
+            "flags": []
+          }
+        }
+      ]
+    },
+    {
+      "seed": 3,
+      "dataset_hash": "65743f8caeb87e60da95fd4a574c9f0aba8dacb8d6e9f3b510089b3695b52148",
+      "declared_rates": {
+        "RW01": 24,
+        "RW02": 36
+      },
+      "baseline_status": "OPTIMAL",
+      "baseline": {
+        "total_flight_delay": 0,
+        "total_passenger_delay": 0,
+        "max_flight_delay": 0,
+        "runway_utilization": 20.8333,
+        "runtime_ms": 81,
+        "unassigned_count": 0,
+        "unassigned_passengers": 0,
+        "delay_per_airline": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        },
+        "violations": []
+      },
+      "event_runway": "RW02",
+      "event_start": 480,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "75% for 1 h",
+          "reduced_rate": 27,
+          "start": 480,
+          "end": 540,
+          "affected_count": 26,
+          "standard_rbs": {
+            "total_flight_delay": 6,
+            "total_passenger_delay": 1065,
+            "max_flight_delay": 5,
+            "runway_utilization": 21.097,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 5,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 1
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 7,
+            "total_passenger_delay": 1039,
+            "max_flight_delay": 6,
+            "runway_utilization": 21.097,
+            "runtime_ms": 4,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 6,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 1
+            },
+            "violations": [],
+            "airline_share_shift": 2.381,
+            "solver_status": "OPTIMAL",
+            "flags": []
+          }
+        },
+        {
+          "level": "L2",
+          "label": "50% for 1 h",
+          "reduced_rate": 18,
+          "start": 480,
+          "end": 540,
+          "affected_count": 26,
+          "standard_rbs": {
+            "total_flight_delay": 63,
+            "total_passenger_delay": 9310,
+            "max_flight_delay": 14,
+            "runway_utilization": 21.2766,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 13,
+              "2": 0,
+              "3": 8,
+              "4": 27,
+              "5": 15
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 68,
+            "total_passenger_delay": 8475,
+            "max_flight_delay": 15,
+            "runway_utilization": 21.2766,
+            "runtime_ms": 51,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 13,
+              "2": 0,
+              "3": 8,
+              "4": 32,
+              "5": 15
+            },
+            "violations": [],
+            "airline_share_shift": 4.2017,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L3",
+          "label": "25% for 1 h",
+          "reduced_rate": 9,
+          "start": 480,
+          "end": 540,
+          "affected_count": 26,
+          "standard_rbs": {
+            "total_flight_delay": 395,
+            "total_passenger_delay": 63928,
+            "max_flight_delay": 30,
+            "runway_utilization": 21.4592,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 70,
+              "2": 35,
+              "3": 98,
+              "4": 100,
+              "5": 92
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 412,
+            "total_passenger_delay": 40247,
+            "max_flight_delay": 74,
+            "runway_utilization": 21.4592,
+            "runtime_ms": 4,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 70,
+              "2": 25,
+              "3": 98,
+              "4": 121,
+              "5": 98
+            },
+            "violations": [],
+            "airline_share_shift": 4.0525,
+            "solver_status": "OPTIMAL",
+            "flags": []
+          }
+        },
+        {
+          "level": "L4",
+          "label": "Closed for 1 h",
+          "reduced_rate": 0,
+          "start": 480,
+          "end": 540,
+          "affected_count": 26,
+          "standard_rbs": {
+            "total_flight_delay": 867,
+            "total_passenger_delay": 136492,
+            "max_flight_delay": 47,
+            "runway_utilization": 21.645,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 214,
+              "2": 93,
+              "3": 218,
+              "4": 190,
+              "5": 152
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 877,
+            "total_passenger_delay": 106932,
+            "max_flight_delay": 89,
+            "runway_utilization": 21.645,
+            "runtime_ms": 42,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 214,
+              "2": 53,
+              "3": 248,
+              "4": 234,
+              "5": 128
+            },
+            "violations": [],
+            "airline_share_shift": 4.7672,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L5",
+          "label": "Closed for 3 h",
+          "reduced_rate": 0,
+          "start": 480,
+          "end": 660,
+          "affected_count": 47,
+          "standard_rbs": {
+            "total_flight_delay": 2558,
+            "total_passenger_delay": 390045,
+            "max_flight_delay": 75,
+            "runway_utilization": 23.4742,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 531,
+              "2": 344,
+              "3": 637,
+              "4": 512,
+              "5": 534
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 2572,
+            "total_passenger_delay": 301803,
+            "max_flight_delay": 119,
+            "runway_utilization": 23.4742,
+            "runtime_ms": 64,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 520,
+              "2": 321,
+              "3": 581,
+              "4": 631,
+              "5": 519
+            },
+            "violations": [],
+            "airline_share_shift": 4.5178,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "seed": 4,
+      "dataset_hash": "216300231a687ca1467d537883d404fd0fd4443ba2eba1c6ae0c5de62fa1fa21",
+      "declared_rates": {
+        "RW01": 24,
+        "RW02": 30
+      },
+      "baseline_status": "OPTIMAL",
+      "baseline": {
+        "total_flight_delay": 3,
+        "total_passenger_delay": 348,
+        "max_flight_delay": 2,
+        "runway_utilization": 24.0385,
+        "runtime_ms": 109,
+        "unassigned_count": 0,
+        "unassigned_passengers": 0,
+        "delay_per_airline": {
+          "1": 0,
+          "2": 0,
+          "3": 2,
+          "4": 0,
+          "5": 1
+        },
+        "violations": []
+      },
+      "event_runway": "RW02",
+      "event_start": 1020,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "75% for 1 h",
+          "reduced_rate": 22,
+          "start": 1020,
+          "end": 1080,
+          "affected_count": 19,
+          "standard_rbs": {
+            "total_flight_delay": 15,
+            "total_passenger_delay": 1608,
+            "max_flight_delay": 6,
+            "runway_utilization": 24.2718,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 0,
+              "2": 6,
+              "3": 8,
+              "4": 0,
+              "5": 1
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 25,
+            "total_passenger_delay": 1453,
+            "max_flight_delay": 11,
+            "runway_utilization": 24.2718,
+            "runtime_ms": 18,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 0,
+              "2": 11,
+              "3": 13,
+              "4": 0,
+              "5": 1
+            },
+            "violations": [],
+            "airline_share_shift": 0.0,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L2",
+          "label": "50% for 1 h",
+          "reduced_rate": 15,
+          "start": 1020,
+          "end": 1080,
+          "affected_count": 19,
+          "standard_rbs": {
+            "total_flight_delay": 42,
+            "total_passenger_delay": 4411,
+            "max_flight_delay": 12,
+            "runway_utilization": 24.5098,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 0,
+              "2": 21,
+              "3": 20,
+              "4": 0,
+              "5": 1
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 44,
+            "total_passenger_delay": 3531,
+            "max_flight_delay": 14,
+            "runway_utilization": 24.5098,
+            "runtime_ms": 18,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 0,
+              "2": 21,
+              "3": 22,
+              "4": 0,
+              "5": 1
+            },
+            "violations": [],
+            "airline_share_shift": 2.6266,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L3",
+          "label": "25% for 1 h",
+          "reduced_rate": 7,
+          "start": 1020,
+          "end": 1080,
+          "affected_count": 19,
+          "standard_rbs": {
+            "total_flight_delay": 176,
+            "total_passenger_delay": 21335,
+            "max_flight_delay": 36,
+            "runway_utilization": 24.7525,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 15,
+              "2": 57,
+              "3": 76,
+              "4": 27,
+              "5": 1
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 200,
+            "total_passenger_delay": 15809,
+            "max_flight_delay": 56,
+            "runway_utilization": 24.7525,
+            "runtime_ms": 48,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 15,
+              "2": 66,
+              "3": 91,
+              "4": 27,
+              "5": 1
+            },
+            "violations": [],
+            "airline_share_shift": 2.4031,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L4",
+          "label": "Closed for 1 h",
+          "reduced_rate": 0,
+          "start": 1020,
+          "end": 1080,
+          "affected_count": 19,
+          "standard_rbs": {
+            "total_flight_delay": 426,
+            "total_passenger_delay": 51219,
+            "max_flight_delay": 44,
+            "runway_utilization": 24.8756,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 23,
+              "2": 132,
+              "3": 198,
+              "4": 72,
+              "5": 1
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 426,
+            "total_passenger_delay": 37134,
+            "max_flight_delay": 77,
+            "runway_utilization": 24.8756,
+            "runtime_ms": 120,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 23,
+              "2": 117,
+              "3": 213,
+              "4": 72,
+              "5": 1
+            },
+            "violations": [],
+            "airline_share_shift": 3.5461,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        },
+        {
+          "level": "L5",
+          "label": "Closed for 3 h",
+          "reduced_rate": 0,
+          "start": 1020,
+          "end": 1200,
+          "affected_count": 40,
+          "standard_rbs": {
+            "total_flight_delay": 1699,
+            "total_passenger_delay": 219122,
+            "max_flight_delay": 68,
+            "runway_utilization": 26.738,
+            "runtime_ms": 1,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 193,
+              "2": 613,
+              "3": 446,
+              "4": 366,
+              "5": 81
+            },
+            "violations": []
+          },
+          "weighted_rbs": {
+            "total_flight_delay": 1717,
+            "total_passenger_delay": 145294,
+            "max_flight_delay": 117,
+            "runway_utilization": 26.738,
+            "runtime_ms": 462,
+            "unassigned_count": 0,
+            "unassigned_passengers": 0,
+            "delay_per_airline": {
+              "1": 125,
+              "2": 684,
+              "3": 536,
+              "4": 291,
+              "5": 81
+            },
+            "violations": [],
+            "airline_share_shift": 4.9692,
+            "solver_status": "OPTIMAL",
+            "flags": [
+              "SHARE_CONSTRAINED"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
