@@ -82,3 +82,9 @@ tests/             pytest suite
 results/           saved FR-S1 evaluation output
 documents/         E3 complexity write-up (FR-C1)
 ```
+
+## Contributing
+
+1. Branch from `main` as `feature/<name>` or `fix/<name>`.
+2. Run `py -3.12 -m uv run pytest` and, for frontend changes, `npm run build` in `frontend/`.
+3. Open a pull request into `main`. CI must pass before merging.
