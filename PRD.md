@@ -2,7 +2,7 @@
 
 **Team 13** · Theme 03 – Constraint-based Timetable Scheduling · Guide: Prof. Vidya Handur
 **Sources:** the team's Gate0, Gate1 and Sprint 1 submissions (kept outside this repository)
-**Status:** Draft v1 (2026-11-18). Waiting for team approval before any code is written.
+**Status:** Approved v1 (2026-11-18).
 
 **Legend**
 - **DECISION:** answered by the team lead on 2026-11-18.

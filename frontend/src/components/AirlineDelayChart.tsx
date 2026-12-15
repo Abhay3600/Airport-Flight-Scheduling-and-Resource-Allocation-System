@@ -10,7 +10,7 @@ interface Row {
 }
 
 /**
- * Grouped bar chart (ui-ux-pro-max chart guidance: compare categories -> grouped bar, same hue family,
+ * Grouped bar chart (compare categories -> grouped bar, same hue family,
  * sorted descending, direct value labels, never colour alone) plus a data table as the accessible fallback.
  */
 export function AirlineDelayChart({ airlines, standard, weighted }: { airlines: Airline[]; standard: Metrics; weighted: Metrics }) {
