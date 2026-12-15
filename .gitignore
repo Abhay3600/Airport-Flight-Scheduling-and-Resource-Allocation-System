@@ -1,0 +1,60 @@
+
+# ==========================================
+# Local MCP configuration (may contain API keys)
+# ==========================================
+.mcp.json
+
+# ==========================================
+# Secrets and environment variables
+# ==========================================
+.env
+.env.*
+!.env.example
+
+# ==========================================
+# Python virtual environments
+# ==========================================
+.venv/
+venv/
+
+# ==========================================
+# Python cache and compiled files
+# ==========================================
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local database files
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+
+db/*.db
+db/*.sqlite
+db/*.sqlite3
+
+# ==========================================
+# Frontend dependencies and build output
+# ==========================================
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+
+# ==========================================
+# IDE and AI configuration
+# ==========================================
+.claude/
+.vscode/
+
+# ==========================================
+# OS-generated files
+# ==========================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# Logs
+# ==========================================
+*.log
