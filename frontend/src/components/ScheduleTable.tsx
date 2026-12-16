@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Method, RunDetail, ScheduleEntry } from '../api/types';
-import { hhmm, METHOD_LABEL, routeText, slotWindow } from '../lib/format';
+import { hhmm, METHOD_LABEL, routeText } from '../lib/format';
 
 type SortKey = 'flight' | 'scheduled' | 'passengers' | Method;
 
@@ -59,14 +59,15 @@ export function ScheduleTable({ run }: { run: RunDetail }) {
     );
   };
 
-  const slot = (e: ScheduleEntry | undefined) => {
+  /** One landing time per flight: the start of its slot, but never before its scheduled arrival. */
+  const slot = (e: ScheduleEntry | undefined, scheduled: number) => {
     if (!e) return <span className="muted">—</span>;
     if (e.runway_id === null)
       return diverted.has(e.flight_id) ? <span className="badge bad">Diverted</span> : <span className="badge warn">Unassigned</span>;
     return (
       <>
         <span className="mono">
-          {runwayName.get(e.runway_id)} {slotWindow(e.slot_start, s.bin_minutes)}
+          {runwayName.get(e.runway_id)} {e.slot_start === null ? '—' : hhmm(Math.max(e.slot_start, scheduled))}
         </span>{' '}
         <span className={`num small ${e.delay ? '' : 'muted'}`}>+{e.delay}</span>
       </>
@@ -87,7 +88,7 @@ export function ScheduleTable({ run }: { run: RunDetail }) {
           </label>
         )}
         <span className="small muted" aria-live="polite" style={{ marginLeft: 'auto' }}>
-          {rows.length} flight{rows.length === 1 ? '' : 's'} · slots are {s.bin_minutes}-minute windows · delay in minutes from scheduled arrival
+          {rows.length} flight{rows.length === 1 ? '' : 's'} · earliest landing time in each flight's {s.bin_minutes}-minute slot · delay in minutes from scheduled arrival
         </span>
       </div>
       <div className="table-wrap tall">
@@ -133,7 +134,7 @@ export function ScheduleTable({ run }: { run: RunDetail }) {
                   <td className="num">{hhmm(f.scheduled_arrival)}</td>
                   {hasRoutes && <td className="mono small">{routeText(f) ?? '—'}</td>}
                   {methods.map((m) => (
-                    <td key={m}>{slot(byMethod.get(m)?.get(f.flight_id))}</td>
+                    <td key={m}>{slot(byMethod.get(m)?.get(f.flight_id), f.scheduled_arrival)}</td>
                   ))}
                 </tr>
               ))
