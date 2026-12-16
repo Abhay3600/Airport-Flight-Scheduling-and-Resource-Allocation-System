@@ -10,7 +10,7 @@ import { DistanceBandChart } from '../components/DistanceBandChart';
 import { KpiCompare, KpiSingle } from '../components/Kpi';
 import { ScheduleTable } from '../components/ScheduleTable';
 import { ErrorNotice, Loading, Notice, StatusBadge, ValidBadge } from '../components/ui';
-import { dateTime, finalLegKm, hhmm, METHOD_LABEL, num, pct, routeText, RULE_LABEL, slotWindow } from '../lib/format';
+import { dateTime, finalLegKm, hhmm, METHOD_LABEL, num, pct, routeText, RULE_LABEL, runCode, scenarioCode, slotWindow } from '../lib/format';
 import { useEntrance } from '../lib/motion';
 import { useAsync } from '../lib/useAsync';
 
@@ -82,16 +82,16 @@ function Dashboard({ run }: { run: RunDetail }) {
       <div className="page-head">
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            Run #{run.run_id} <StatusBadge status={run.status} />
+            {runCode(run.run_id)} <StatusBadge status={run.status} />
             {run.rerun_of !== null &&
               (run.reproducible ? (
-                <span className="badge ok">Reproduces run #{run.rerun_of}</span>
+                <span className="badge ok">Reproduces {runCode(run.rerun_of)}</span>
               ) : (
-                <span className="badge bad">Reproducibility failure vs run #{run.rerun_of}</span>
+                <span className="badge bad">Reproducibility failure vs {runCode(run.rerun_of)}</span>
               ))}
           </h1>
           <p className="sub">
-            <Link to={`/scenarios/${run.scenario_id}`}>Scenario #{run.scenario_id}</Link> · {evText} · max delay {run.max_delay} min · tolerance{' '}
+            <Link to={`/scenarios/${run.scenario_id}`}>{scenarioCode(run.scenario_id)}</Link> · {evText} · max delay {run.max_delay} min · tolerance{' '}
             {run.fairness_tolerance} pp · historic weight {run.historic_weight}
             {run.exemptions_on
               ? ` · exemptions: airborne ${run.announce_lead} min before start or over ${num(run.exemption_radius_km ?? 0)} km, max airborne ${run.max_airborne_delay} min`
@@ -110,7 +110,7 @@ function Dashboard({ run }: { run: RunDetail }) {
       {rerunError && <Notice tone="error">{rerunError}</Notice>}
       {run.rerun_of !== null && run.reproducible === false && (
         <Notice tone="error" title="Reproducibility failure.">
-          This re-run gave different schedules or metrics from run #{run.rerun_of} (runtime excluded), so the result is not reproducible.
+          This re-run gave different schedules or metrics from {runCode(run.rerun_of)} (runtime excluded), so the result is not reproducible.
         </Notice>
       )}
       {run.status === 'FAILED' && (
@@ -360,7 +360,7 @@ function ExemptFlights({ run, schedule }: { run: RunDetail; schedule: Schedule }
                     <span className="badge bad">Diverted</span>
                   ) : (
                     <>
-                      <span className="mono">
+                      <span className="num">
                         {runway.get(e.runway_id)} {slotWindow(e.slot_start, run.scenario.bin_minutes)}
                       </span>{' '}
                       <span className={`num small ${e.delay ? '' : 'muted'}`}>+{e.delay}</span>

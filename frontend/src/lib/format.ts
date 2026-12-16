@@ -63,3 +63,9 @@ export const BAND_LABEL: Record<DistanceBand, string> = {
   '500-1000': '500–1,000 km',
   '>1000': 'Over 1,000 km',
 };
+
+/** Display codes used instead of raw ids: SC-017, RUN-030, EV-004 (URLs keep the plain ids). */
+const code = (prefix: string, id: number | null | undefined) => (id === null || id === undefined ? '—' : `${prefix}-${String(id).padStart(3, '0')}`);
+export const scenarioCode = (id: number | null | undefined) => code('SC', id);
+export const runCode = (id: number | null | undefined) => code('RUN', id);
+export const eventCode = (id: number | null | undefined) => code('EV', id);

@@ -7,7 +7,7 @@ import type { RunListItem, RunStatus } from '../api/types';
 import { useAuth } from '../auth';
 import { CompareBars, EmptyState, KpiTile, PageHero, Segmented } from '../components/premium';
 import { ErrorNotice, Loading, Notice, StatusBadge } from '../components/ui';
-import { dateTime, num } from '../lib/format';
+import { dateTime, eventCode, num, runCode, scenarioCode } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 type Filter = 'ALL' | RunStatus;
@@ -63,16 +63,21 @@ export default function RunHistoryPage() {
       [...runs]
         .filter((r) => r.status === 'COMPLETED' && saving(r) !== null)
         .sort((a, b) => a.run_id - b.run_id)
-        .map((r) => ({ run: `#${r.run_id}`, saving: Math.round(saving(r)! * 10) / 10, shift: r.share_shift ?? 0 })),
+        .map((r) => ({ run: runCode(r.run_id), saving: Math.round(saving(r)! * 10) / 10, shift: r.share_shift ?? 0 })),
     [runs],
   );
 
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase().replace('#', '');
+    const q = query.trim().toLowerCase();
     return runs.filter(
       (r) =>
         (filter === 'ALL' || r.status === filter) &&
-        (!q || String(r.run_id) === q || String(r.scenario_id) === q || r.username.toLowerCase().includes(q)),
+        (!q ||
+          String(r.run_id) === q ||
+          String(r.scenario_id) === q ||
+          runCode(r.run_id).toLowerCase().includes(q) ||
+          scenarioCode(r.scenario_id).toLowerCase().includes(q) ||
+          r.username.toLowerCase().includes(q)),
     );
   }, [runs, filter, query]);
 
@@ -185,7 +190,7 @@ export default function RunHistoryPage() {
               <label className="sr-only" htmlFor="run-search">
                 Search runs
               </label>
-              <input id="run-search" placeholder="Run #, scenario # or user" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input id="run-search" placeholder="Run code, scenario code or user" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
           </div>
 
@@ -218,11 +223,11 @@ function RunCard({ r, canRerun, busy, disabled, onRerun }: { r: RunListItem; can
     <article className={`run-card st-${r.status}`}>
       <div>
         <div className="run-id">
-          <Link to={`/runs/${r.run_id}`}>Run #{r.run_id}</Link>
+          <Link to={`/runs/${r.run_id}`}>{runCode(r.run_id)}</Link>
           <StatusBadge status={r.status} />
         </div>
         <div className="run-meta">
-          Scenario #{r.scenario_id} · {r.event_id !== null ? `event #${r.event_id}` : 'no event'} · {r.username}
+          {scenarioCode(r.scenario_id)} · {r.event_id !== null ? eventCode(r.event_id) : 'no event'} · {r.username}
           <br />
           {dateTime(r.created_at)}
           {r.runtime_ms !== null && <> · {num(r.runtime_ms)} ms</>}
@@ -251,7 +256,7 @@ function RunCard({ r, canRerun, busy, disabled, onRerun }: { r: RunListItem; can
         )}
         {r.rerun_of !== null && (
           <span className={`badge ${r.reproducible ? 'ok' : 'bad'}`} style={{ justifySelf: 'start' }}>
-            {r.reproducible ? `Reproduces #${r.rerun_of}` : `Differs from #${r.rerun_of}`}
+            {r.reproducible ? `Reproduces ${runCode(r.rerun_of)}` : `Differs from ${runCode(r.rerun_of)}`}
           </span>
         )}
       </div>

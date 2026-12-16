@@ -35,6 +35,8 @@
 
   --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  /* every figure in the console: solid, equal-width digits so columns line up */
+  --font-num: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -119,11 +121,16 @@ a {
   outline-offset: 2px;
 }
 
-.num,
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
+}
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 .muted {
   color: var(--color-muted-foreground);
@@ -400,10 +407,10 @@ a {
 }
 .stat .value {
   margin-top: 4px;
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
   font-size: 24px;
-  font-weight: 400;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -445,10 +452,10 @@ a {
 .kpi .pair dd {
   margin: 0;
   text-align: right;
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
   font-size: 18px;
-  font-weight: 400;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 .kpi .pair dd.weighted {
@@ -817,6 +824,113 @@ dialog .dialog-actions {
   border-top: 1px solid var(--color-border);
 }
 
+/* "New scenario" pop-up: wider dialog, scrolling body, footer pinned */
+dialog.form-dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
+}
+dialog.form-dialog[open] {
+  animation: dialog-in 220ms var(--ease, ease-out);
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.form-dialog[open] {
+    animation: none;
+  }
+}
+.form-dialog-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 50px);
+}
+.form-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+.form-dialog-head h2 {
+  font-size: 18px;
+}
+.form-dialog-body {
+  padding: var(--space-4) var(--space-5);
+  overflow-y: auto;
+}
+.form-dialog-body .presets {
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+.form-dialog-body .form-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3) var(--space-4);
+}
+@media (max-width: 560px) {
+  .form-dialog-body .presets,
+  .form-dialog-body .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.form-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-card);
+}
+
+/* floating confirmation (e.g. "SC-018 created"): fixed, so the page never moves */
+.toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
+  width: min(420px, calc(100vw - 32px));
+  border-radius: 14px;
+  box-shadow: var(--shadow-lift);
+  animation: toast-in 260ms var(--ease, ease-out);
+}
+.toast .notice {
+  margin: 0;
+  padding-right: 40px;
+}
+.toast-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  cursor: pointer;
+}
+.toast-close:hover {
+  background: rgb(var(--ink-rgb) / 0.06);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+
 /* ------------------------------------------------------------------ sign-in (sky backdrop, glass card) */
 
 .login-page {
@@ -1017,10 +1131,10 @@ dialog .dialog-actions {
 .kpi-tile-value {
   grid-area: value;
   margin-top: 6px;
-  font-family: var(--font-body);
+  font-family: var(--font-num);
   font-size: clamp(28px, 2.6vw, 36px);
-  font-weight: 300;
-  letter-spacing: -0.04em;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -1043,6 +1157,63 @@ dialog .dialog-actions {
 .kpi-tile.tone-bad .kpi-tile-icon {
   color: var(--color-destructive);
   background: var(--color-destructive-bg);
+}
+
+/* compact hero (Scenarios): smaller band, tiles laid out icon | number + label + context */
+.hero-band.compact {
+  padding: 20px 24px;
+  border-radius: 22px;
+}
+.hero-band.compact .eyebrow {
+  margin-bottom: 6px;
+}
+.hero-band.compact h1 {
+  font-size: clamp(24px, 2.2vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.hero-band.compact .hero-sub {
+  margin-top: 4px;
+  font-size: 14px;
+}
+.hero-band.compact .kpi-row {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.hero-band.compact .kpi-tile {
+  grid-template-columns: auto 1fr;
+  grid-template-areas: 'icon value' 'icon label' 'icon hint';
+  align-items: center;
+  gap: 1px 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+}
+.hero-band.compact .kpi-tile-icon {
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.hero-band.compact .kpi-tile-value {
+  margin-top: 0;
+  font-family: var(--font-num);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--color-foreground, inherit);
+}
+.hero-band.compact .kpi-tile-label {
+  font-family: 'Inter', var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgb(var(--ink-rgb) / 0.78);
+}
+.hero-band.compact .kpi-tile-hint {
+  font-size: 12px;
 }
 
 /* toolbar above lists */
@@ -1114,7 +1285,8 @@ dialog .dialog-actions {
 .seg-count {
   padding: 1px 7px;
   border-radius: 999px;
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
+  font-weight: 600;
   font-size: 11px;
   background: rgb(var(--ink-rgb) / 0.07);
 }
@@ -1201,7 +1373,7 @@ dialog .dialog-actions {
 .cmp-row b {
   text-align: right;
   font-size: 12px;
-  font-weight: 400;
+  font-weight: 600;
   color: var(--color-foreground);
 }
 
@@ -1358,8 +1530,8 @@ dialog .dialog-actions {
   color: rgb(var(--ink-rgb) / 0.78);
 }
 .chip-stat b {
-  font-family: var(--font-mono);
-  font-weight: 500;
+  font-family: var(--font-num);
+  font-weight: 600;
   color: var(--color-foreground);
 }
 .sc-profile {
@@ -1398,8 +1570,8 @@ dialog .dialog-actions {
   color: var(--color-muted-foreground);
 }
 .sc-counts b {
-  font-family: var(--font-mono);
-  font-weight: 500;
+  font-family: var(--font-num);
+  font-weight: 600;
   color: var(--color-foreground);
 }
 
@@ -1632,7 +1804,9 @@ dialog .dialog-actions {
 }
 .spot-stats dd {
   margin: 2px 0 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   font-size: 16px;
   color: var(--color-foreground);
 }
@@ -2009,8 +2183,9 @@ dialog .dialog-actions {
   color: var(--color-muted-foreground);
 }
 .run-fair strong {
-  font-family: var(--font-mono);
-  font-weight: 400;
+  font-family: var(--font-num);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   font-size: 20px;
   color: var(--color-foreground);
 }

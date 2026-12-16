@@ -66,7 +66,7 @@ export function ScheduleTable({ run }: { run: RunDetail }) {
       return diverted.has(e.flight_id) ? <span className="badge bad">Diverted</span> : <span className="badge warn">Unassigned</span>;
     return (
       <>
-        <span className="mono">
+        <span className="num">
           {runwayName.get(e.runway_id)} {e.slot_start === null ? '—' : hhmm(Math.max(e.slot_start, scheduled))}
         </span>{' '}
         <span className={`num small ${e.delay ? '' : 'muted'}`}>+{e.delay}</span>
