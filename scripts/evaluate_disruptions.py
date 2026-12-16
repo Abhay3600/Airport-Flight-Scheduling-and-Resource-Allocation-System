@@ -29,10 +29,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from services.common import geo  # noqa: E402
 from services.common.models import (  # noqa: E402
     Airline,
+    Airport,
     CapacityEvent,
     Flight,
+    FlightLeg,
     RationRequest,
     Runway,
     Scenario,
@@ -66,10 +69,15 @@ def build_scenario(inp: ScenarioInput) -> Scenario:
         runways=[Runway(runway_id=i + 1, runway_name=r.name, declared_rate=r.declared_rate) for i, r in enumerate(g.runways)],
         flights=[
             Flight(flight_id=i + 1, airline_id=f.airline_index + 1, flight_number=f.flight_number,
-                   scheduled_arrival=f.scheduled_arrival, seats=f.seats, passengers=f.passengers, historic=f.historic)
+                   scheduled_arrival=f.scheduled_arrival, seats=f.seats, passengers=f.passengers, historic=f.historic,
+                   legs=[FlightLeg(leg_no=x.leg_no, from_airport=x.from_airport, to_airport=x.to_airport,
+                                   distance_km=x.distance_km, dep_time=x.dep_time, arr_time=x.arr_time) for x in f.legs])
             for i, f in enumerate(g.flights)
         ],
         events=[],
+        hub=g.hub,
+        airports=[Airport(airport_id=a.airport_id, code=a.code, name=a.name, lat_e6=a.lat_e6, lon_e6=a.lon_e6)
+                  for a in geo.AIRPORTS if any(a.code in (x.from_airport, x.to_airport) for f in g.flights for x in f.legs)],
     )
 
 
