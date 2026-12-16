@@ -121,16 +121,6 @@ function Dashboard({ run }: { run: RunDetail }) {
       {run.status === 'BASELINE_ONLY' && <Notice tone="warn">{run.failure_reason ?? 'RBS needs a capacity-drop event.'}</Notice>}
       {run.status !== 'FAILED' && run.schedules.length === 0 && <p className="empty card">No results.</p>}
 
-      {run.schedules.length > 0 && <Validity schedules={run.schedules} />}
-
-      {standard?.metrics && weighted?.metrics && (
-        <Comparison run={run} standard={standard} weighted={weighted} />
-      )}
-
-      {run.status === 'BASELINE_ONLY' && baseline?.metrics && <BaselineStats schedule={baseline} />}
-
-      <Violations run={run} />
-
       {run.schedules.length > 0 && (
         <section className="card" aria-labelledby="schedule-table">
           <div className="card-head">
@@ -141,6 +131,16 @@ function Dashboard({ run }: { run: RunDetail }) {
           </div>
         </section>
       )}
+
+      {run.schedules.length > 0 && <Validity schedules={run.schedules} />}
+
+      {standard?.metrics && weighted?.metrics && (
+        <Comparison run={run} standard={standard} weighted={weighted} />
+      )}
+
+      {run.status === 'BASELINE_ONLY' && baseline?.metrics && <BaselineStats schedule={baseline} />}
+
+      <Violations run={run} />
     </div>
   );
 }
