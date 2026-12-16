@@ -954,11 +954,11 @@ body {
   border-left: 1px solid var(--line);
 }
 .fs-stat-num {
-  font-family: var(--sans);
-  font-weight: 300;
+  font-family: 'Inter', var(--sans);
+  font-weight: 600;
   font-size: clamp(56px, 7vw, 104px);
   line-height: 1;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
 .fs-stat dd {

@@ -5,7 +5,7 @@ import { api } from '../api/client';
 import { ApiError } from '../api/errors';
 import { DayTimeline, EmptyState, MiniBars, RangeField } from '../components/premium';
 import { ErrorNotice, Loading, Notice } from '../components/ui';
-import { hhmm, num } from '../lib/format';
+import { hhmm, num, scenarioCode } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 const STAGES = ['Optimised baseline', 'First-scheduled re-plan', 'Passenger-weighted re-plan', 'Independent verification'];
@@ -129,7 +129,7 @@ export default function RunNewPage() {
                   onClick={() => setScenarioId(String(s.scenario_id))}
                 >
                   <span className="pick-title">
-                    <b>#{s.scenario_id}</b>
+                    <b>{scenarioCode(s.scenario_id)}</b>
                     <span>seed {s.seed}</span>
                   </span>
                   <MiniBars values={s.hourly_arrivals ?? []} firstHour={Math.floor(s.day_start / 60)} height={34} label={`Arrival profile of scenario ${s.scenario_id}`} />
@@ -187,7 +187,7 @@ export default function RunNewPage() {
             )}
             {scenario && (
               <p className="small" style={{ marginTop: 12 }}>
-                <Link to={`/scenarios/${scenario.scenario_id}`}>Add or review disruption events for scenario #{scenario.scenario_id}</Link>
+                <Link to={`/scenarios/${scenario.scenario_id}`}>Add or review disruption events for {scenarioCode(scenario.scenario_id)}</Link>
               </p>
             )}
           </section>
@@ -236,7 +236,7 @@ export default function RunNewPage() {
         <aside className="card run-summary" aria-label="Run summary">
           <div className="run-summary-head">
             <p className="eyebrow">Run summary</p>
-            <h2>{scenario ? `Scenario #${scenario.scenario_id}` : 'Choose a scenario'}</h2>
+            <h2>{scenario ? scenarioCode(scenario.scenario_id) : 'Choose a scenario'}</h2>
             {scenario && (
               <p className="small" style={{ color: 'rgb(255 255 255 / 0.7)', marginTop: 4 }}>
                 {scenario.n_flights} arrivals · {num(scenario.total_passengers ?? 0)} passengers
@@ -254,19 +254,19 @@ export default function RunNewPage() {
             </div>
             <div className="sum-row">
               <span>Maximum delay</span>
-              <b className="mono">{maxDelay} min</b>
+              <b className="num">{maxDelay} min</b>
             </div>
             <div className="sum-row">
               <span>Fairness tolerance</span>
-              <b className="mono">{tolerance} pp</b>
+              <b className="num">{tolerance} pp</b>
             </div>
             <div className="sum-row">
               <span>Historic-slot weight</span>
-              <b className="mono">{historicWeight}×</b>
+              <b className="num">{historicWeight}×</b>
             </div>
             <div className="sum-row">
               <span>Exemptions</span>
-              <b className="mono">{exemptionsOn ? `${num(radiusKm)} km · ${airborneLimit} min` : 'Off'}</b>
+              <b className="num">{exemptionsOn ? `${num(radiusKm)} km · ${airborneLimit} min` : 'Off'}</b>
             </div>
             <div>
               <p className="eyebrow" style={{ marginBottom: 8 }}>

@@ -6,7 +6,7 @@ import { ApiError } from '../api/errors';
 import type { ScenarioDetail } from '../api/types';
 import { useAuth } from '../auth';
 import { ErrorNotice, Field, Loading, Notice, describe } from '../components/ui';
-import { finalLegKm, fromMinutes, hhmm, num, pct, routeText, toMinutes } from '../lib/format';
+import { eventCode, finalLegKm, fromMinutes, hhmm, num, pct, routeText, scenarioCode, toMinutes } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 export default function ScenarioDetailPage() {
@@ -40,14 +40,14 @@ export default function ScenarioDetailPage() {
       <BackLink />
       <div className="page-head">
         <div>
-          <h1>Scenario #{s.scenario_id}</h1>
+          <h1>{scenarioCode(s.scenario_id)}</h1>
           <p className="sub">
             {s.hub && (
               <>
                 Hub <span className="mono">{s.hub}</span> ·{' '}
               </>
             )}
-            Seed <span className="mono">{s.seed}</span> · {s.bin_minutes}-minute bins · {hhmm(s.day_start)}–{hhmm(s.day_end)} · hash{' '}
+            Seed <span className="num">{s.seed}</span> · {s.bin_minutes}-minute bins · {hhmm(s.day_start)}–{hhmm(s.day_end)} · hash{' '}
             <span className="mono">{s.dataset_hash.slice(0, 12)}</span>
           </p>
         </div>
@@ -59,7 +59,7 @@ export default function ScenarioDetailPage() {
       </div>
 
       {s.identical_to !== null && (
-        <Notice tone="info">Identical to scenario #{s.identical_to}: same seed and inputs, same dataset hash.</Notice>
+        <Notice tone="info">Identical to {scenarioCode(s.identical_to)}: same seed and inputs, same dataset hash.</Notice>
       )}
 
       <div className="stats">
@@ -137,7 +137,7 @@ export default function ScenarioDetailPage() {
               <table>
                 <thead>
                   <tr>
-                    <th>#</th>
+                    <th>Event</th>
                     <th>Runway</th>
                     <th>Window</th>
                     <th className="r">Reduced rate</th>
@@ -147,7 +147,7 @@ export default function ScenarioDetailPage() {
                 <tbody>
                   {s.events.map((e) => (
                     <tr key={e.event_id}>
-                      <td className="num">#{e.event_id}</td>
+                      <td className="num">{eventCode(e.event_id)}</td>
                       <td className="mono">{runwayName.get(e.runway_id)}</td>
                       <td className="num">
                         {hhmm(e.start_time)}–{hhmm(e.end_time)} <span className="muted">({e.end_time - e.start_time} min)</span>

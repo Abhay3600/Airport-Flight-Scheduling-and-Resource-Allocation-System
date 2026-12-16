@@ -1,5 +1,5 @@
 import { CalendarClock, Database, Layers, LayoutGrid, Play, Plane, Plus, Rows3, Search, Trash2, TriangleAlert, Users, X } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { ApiError } from '../api/errors';
@@ -8,7 +8,7 @@ import { useAuth } from '../auth';
 import { EmptyState, KpiTile, MiniBars, PageHero, Segmented } from '../components/premium';
 import { ScenarioDeck } from '../components/ScenarioDeck';
 import { ConfirmDialog, ErrorNotice, Field, Loading, Notice, describe } from '../components/ui';
-import { dateTime, fromMinutes, hhmm, num, pct, toMinutes } from '../lib/format';
+import { dateTime, fromMinutes, hhmm, num, pct, scenarioCode, toMinutes } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 interface FormState {
@@ -90,6 +90,13 @@ export default function ScenariosPage() {
   const [view, setView] = useState<View>('deck');
   const [query, setQuery] = useState('');
 
+  // The "created" message floats as a toast (no layout shift) and clears itself after 6 s.
+  useEffect(() => {
+    if (!created) return;
+    const t = window.setTimeout(() => setCreated(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [created]);
+
   const totals = useMemo(() => {
     const list = data ?? [];
     return {
@@ -97,6 +104,7 @@ export default function ScenariosPage() {
       flights: list.reduce((n, s) => n + s.n_flights, 0),
       passengers: list.reduce((n, s) => n + (s.total_passengers ?? 0), 0),
       events: list.reduce((n, s) => n + s.event_count, 0),
+      disrupted: list.filter((s) => s.event_count > 0).length,
       runs: list.reduce((n, s) => n + s.run_count, 0),
     };
   }, [data]);
@@ -104,7 +112,7 @@ export default function ScenariosPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return data ?? [];
-    return (data ?? []).filter((s) => `#${s.scenario_id} ${s.seed} ${s.dataset_hash}`.toLowerCase().includes(q));
+    return (data ?? []).filter((s) => `${scenarioCode(s.scenario_id)} ${s.scenario_id} ${s.seed} ${s.dataset_hash}`.toLowerCase().includes(q));
   }, [data, query]);
 
   async function confirmDelete() {
@@ -131,12 +139,12 @@ export default function ScenariosPage() {
   return (
     <div className="stack">
       <PageHero
+        compact
         eyebrow="Workspace · Scenarios"
         title="Scenarios"
         sub="Simulated airport days to plan against. The same seed and inputs always produce exactly the same day."
         actions={
-          isCoordinator &&
-          !showForm && (
+          isCoordinator && (
             <button type="button" className="btn primary" onClick={() => setShowForm(true)}>
               <Plus size={18} aria-hidden /> New scenario
             </button>
@@ -144,28 +152,48 @@ export default function ScenariosPage() {
         }
       >
         <KpiTile icon={Database} label="Scenarios" value={data ? totals.scenarios : null} hint={`${num(totals.runs)} runs stored`} />
-        <KpiTile icon={Plane} label="Arrivals modelled" value={data ? totals.flights : null} />
-        <KpiTile icon={Users} label="Passengers" value={data ? totals.passengers : null} />
-        <KpiTile icon={TriangleAlert} label="Disruption events" value={data ? totals.events : null} tone="warn" />
+        <KpiTile
+          icon={Plane}
+          label="Arrivals modelled"
+          value={data ? totals.flights : null}
+          hint={totals.scenarios ? `about ${num(Math.round(totals.flights / totals.scenarios))} per scenario` : 'none yet'}
+        />
+        <KpiTile
+          icon={Users}
+          label="Passengers"
+          value={data ? totals.passengers : null}
+          hint={totals.flights ? `about ${num(Math.round(totals.passengers / totals.flights))} per arrival` : 'none yet'}
+        />
+        <KpiTile
+          icon={TriangleAlert}
+          label="Disruption events"
+          value={data ? totals.events : null}
+          tone="warn"
+          hint={totals.events ? `in ${totals.disrupted} scenario${totals.disrupted === 1 ? '' : 's'}` : 'none added yet'}
+        />
       </PageHero>
 
-      {showForm && (
-        <NewScenarioForm
-          onCancel={() => setShowForm(false)}
-          onCreated={(s) => {
-            setCreated(s);
-            setShowForm(false);
-            reload();
-          }}
-        />
-      )}
+      <NewScenarioDialog
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        onCreated={(s) => {
+          setCreated(s);
+          setShowForm(false);
+          reload();
+        }}
+      />
 
       {created && (
-        <Notice tone="success" title={`Scenario #${created.scenario_id} created.`}>
-          {created.n_flights} arrivals, {created.n_airlines} airlines, {created.n_runways} runways.{' '}
-          {created.identical_to !== null && <>The data is identical to scenario #{created.identical_to} (same dataset hash). </>}
-          <Link to={`/scenarios/${created.scenario_id}`}>Open it</Link>
-        </Notice>
+        <div className="toast" key={created.scenario_id}>
+          <Notice tone="success" title={`${scenarioCode(created.scenario_id)} created.`}>
+            {created.n_flights} arrivals, {created.n_airlines} airlines, {created.n_runways} runways.{' '}
+            {created.identical_to !== null && <>The data is identical to {scenarioCode(created.identical_to)} (same dataset hash). </>}
+            <Link to={`/scenarios/${created.scenario_id}`}>Open it</Link>
+          </Notice>
+          <button type="button" className="toast-close" onClick={() => setCreated(null)} aria-label="Dismiss">
+            <X size={16} aria-hidden />
+          </button>
+        </div>
       )}
 
       <ErrorNotice error={error} />
@@ -196,7 +224,7 @@ export default function ScenariosPage() {
                 <label className="sr-only" htmlFor="sc-search">
                   Search scenarios
                 </label>
-                <input id="sc-search" placeholder="Search by #, seed or hash" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <input id="sc-search" placeholder="Search by code, seed or hash" value={query} onChange={(e) => setQuery(e.target.value)} />
               </div>
               <span className="small muted" aria-live="polite">
                 {filtered.length} of {data.length}
@@ -234,7 +262,7 @@ export default function ScenariosPage() {
 
       <ConfirmDialog
         open={toDelete !== null}
-        title={`Delete scenario #${toDelete?.scenario_id ?? ''}?`}
+        title={`Delete ${scenarioCode(toDelete?.scenario_id)}?`}
         confirmLabel="Delete scenario"
         busy={deleting}
         onConfirm={confirmDelete}
@@ -263,13 +291,13 @@ function ScenarioCard({ s, canEdit, onDelete }: { s: ScenarioSummary; canEdit: b
       <div className="sc-card-top">
         <div>
           <Link to={`/scenarios/${s.scenario_id}`} className="sc-id">
-            Scenario #{s.scenario_id}
+            {scenarioCode(s.scenario_id)}
           </Link>
           <div className="sc-meta">
-            {dateTime(s.created_at)} · seed <span className="mono">{s.seed}</span>
+            {dateTime(s.created_at)} · seed <span className="num">{s.seed}</span>
           </div>
         </div>
-        {s.identical_to !== null ? <span className="badge info">Twin of #{s.identical_to}</span> : <span className="badge neutral mono">{s.dataset_hash.slice(0, 6)}</span>}
+        {s.identical_to !== null ? <span className="badge info">Twin of {scenarioCode(s.identical_to)}</span> : <span className="badge neutral mono">{s.dataset_hash.slice(0, 6)}</span>}
       </div>
 
       <div className="sc-profile">
@@ -333,7 +361,7 @@ function ScenarioTable({ rows, canEdit, onDelete }: { rows: ScenarioSummary[]; c
         <table>
           <thead>
             <tr>
-              <th>#</th>
+              <th>Scenario</th>
               <th>Created</th>
               <th className="r">Seed</th>
               <th>Profile</th>
@@ -352,7 +380,7 @@ function ScenarioTable({ rows, canEdit, onDelete }: { rows: ScenarioSummary[]; c
             {rows.map((s) => (
               <tr key={s.scenario_id}>
                 <td className="num">
-                  <Link to={`/scenarios/${s.scenario_id}`}>#{s.scenario_id}</Link>
+                  <Link to={`/scenarios/${s.scenario_id}`}>{scenarioCode(s.scenario_id)}</Link>
                 </td>
                 <td>{dateTime(s.created_at)}</td>
                 <td className="r num">{s.seed}</td>
@@ -386,11 +414,50 @@ function ScenarioTable({ rows, canEdit, onDelete }: { rows: ScenarioSummary[]; c
   );
 }
 
-function NewScenarioForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (s: ScenarioSummary) => void }) {
+/** The "New scenario" pop-up: a modal over the Scenarios page; closes on success, Cancel, ✕, Esc or a click outside. */
+function NewScenarioDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (s: ScenarioSummary) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  const close = () => {
+    if (!busy) onClose();
+  };
+  return (
+    <dialog
+      ref={ref}
+      className="form-dialog"
+      aria-labelledby="new-scenario"
+      onCancel={(e) => (e.preventDefault(), close())}
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
+      {/* Mounted only while open, so every opening starts from the defaults. */}
+      {open && <NewScenarioForm onCancel={close} onCreated={onCreated} onBusy={setBusy} />}
+    </dialog>
+  );
+}
+
+function NewScenarioForm({
+  onCancel,
+  onCreated,
+  onBusy,
+}: {
+  onCancel: () => void;
+  onCreated: (s: ScenarioSummary) => void;
+  onBusy: (busy: boolean) => void;
+}) {
   const [form, setForm] = useState<FormState>(DEFAULTS);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyState] = useState(false);
+  const setBusy = (b: boolean) => {
+    setBusyState(b);
+    onBusy(b);
+  };
   const airports = useAsync(() => api.listAirports(), []);
   const set = (k: keyof FormState) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const activePreset = PRESETS.find((p) => Object.entries(p.values).every(([k, v]) => form[k as keyof FormState] === v))?.id;
@@ -406,7 +473,9 @@ function NewScenarioForm({ onCancel, onCreated }: { onCancel: () => void; onCrea
     }
     setBusy(true);
     try {
-      onCreated(await api.createScenario(toInput(form)));
+      const created = await api.createScenario(toInput(form));
+      setBusy(false);
+      onCreated(created);
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.fieldErrors).length) setErrors(err.fieldErrors);
       setFormError((err as Error).message);
@@ -419,17 +488,17 @@ function NewScenarioForm({ onCancel, onCreated }: { onCancel: () => void; onCrea
   );
 
   return (
-    <section className="card" aria-labelledby="new-scenario">
-      <div className="card-head">
+    <form className="form-dialog-inner" onSubmit={onSubmit} noValidate>
+      <div className="form-dialog-head">
         <div>
           <h2 id="new-scenario">New scenario</h2>
           <p className="small muted">Start from a preset, then fine-tune anything.</p>
         </div>
-        <button type="button" className="btn sm ghost" onClick={onCancel} aria-label="Close form">
+        <button type="button" className="btn sm ghost" onClick={onCancel} disabled={busy} aria-label="Close">
           <X size={18} aria-hidden />
         </button>
       </div>
-      <form className="card-body stack" onSubmit={onSubmit} noValidate>
+      <div className="form-dialog-body stack">
         {formError && <Notice tone="error">{formError}</Notice>}
         <div className="presets" role="radiogroup" aria-label="Presets">
           {PRESETS.map((p) => (
@@ -491,16 +560,16 @@ function NewScenarioForm({ onCancel, onCreated }: { onCancel: () => void; onCrea
             </select>
           </Field>
         </div>
-        <div className="actions" style={{ alignItems: 'center' }}>
-          <button type="submit" className="btn primary" disabled={busy}>
-            {busy ? <span className="spinner" aria-hidden /> : <CalendarClock size={17} aria-hidden />}
-            Generate scenario
-          </button>
-          <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-            Cancel
-          </button>
-        </div>
-      </form>
-    </section>
+      </div>
+      <div className="form-dialog-actions">
+        <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+          Cancel
+        </button>
+        <button type="submit" className="btn primary" disabled={busy}>
+          {busy ? <span className="spinner" aria-hidden /> : <CalendarClock size={17} aria-hidden />}
+          Generate scenario
+        </button>
+      </div>
+    </form>
   );
 }

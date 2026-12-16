@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import type { ScenarioSummary } from '../api/types';
-import { dateTime, hhmm, num, pct } from '../lib/format';
+import { dateTime, hhmm, num, pct, scenarioCode } from '../lib/format';
 import { gsap, motionOK } from '../lib/motion';
 
 /*
@@ -38,7 +38,7 @@ function Face({ s, big = false }: { s: ScenarioSummary; big?: boolean }) {
   return (
     <div className="deck-face" aria-hidden>
       <span className="deck-tab">
-        SC-{String(s.scenario_id).padStart(3, '0')} · seed {s.seed}
+        {scenarioCode(s.scenario_id)} · seed {s.seed}
       </span>
       <div className="deck-bars">
         {values.map((v, i) => (
@@ -129,8 +129,8 @@ export function ScenarioDeck({ items, canEdit, onDelete }: { items: ScenarioSumm
                   <Face s={s} />
                   <span className="deck-info">
                     <span className="deck-title">
-                      Scenario #{s.scenario_id}
-                      {s.identical_to !== null && <span className="badge info">Twin of #{s.identical_to}</span>}
+                      {scenarioCode(s.scenario_id)}
+                      {s.identical_to !== null && <span className="badge info">Twin of {scenarioCode(s.identical_to)}</span>}
                     </span>
                     <span className="deck-meta">{dateTime(s.created_at)}</span>
                     <span className="deck-chips">
@@ -299,9 +299,9 @@ function Spotlight({
         <div className="spot-body">
           <div className="spot-head" data-spot-in>
             <div>
-              <h2 id="spot-title">Scenario #{s.scenario_id}</h2>
+              <h2 id="spot-title">{scenarioCode(s.scenario_id)}</h2>
               <p className="small muted">
-                {dateTime(s.created_at)} · {hhmm(s.day_start)}–{hhmm(s.day_end)} · seed <span className="mono">{s.seed}</span> · hash{' '}
+                {dateTime(s.created_at)} · {hhmm(s.day_start)}–{hhmm(s.day_end)} · seed <span className="num">{s.seed}</span> · hash{' '}
                 <span className="mono">{s.dataset_hash.slice(0, 8)}</span>
               </p>
             </div>
@@ -327,7 +327,7 @@ function Spotlight({
               <span>
                 <b>{s.run_count}</b> stored run{s.run_count === 1 ? '' : 's'}
               </span>
-              {s.identical_to !== null && <span className="badge info">Same data as #{s.identical_to}</span>}
+              {s.identical_to !== null && <span className="badge info">Same data as {scenarioCode(s.identical_to)}</span>}
             </div>
             <div className="actions">
               {canEdit && (

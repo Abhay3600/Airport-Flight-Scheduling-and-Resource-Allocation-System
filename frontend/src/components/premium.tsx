@@ -37,15 +37,18 @@ export function PageHero({
   sub,
   actions,
   children,
+  compact = false,
 }: {
   eyebrow: string;
   title: string;
   sub?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
+  /** Smaller band with side-by-side KPI tiles. */
+  compact?: boolean;
 }) {
   return (
-    <section className="hero-band">
+    <section className={`hero-band${compact ? ' compact' : ''}`}>
       <div className="hero-band-top">
         <div>
           <p className="eyebrow">{eyebrow}</p>
@@ -84,10 +87,10 @@ export function KpiTile({
       <span className="kpi-tile-icon">
         <Icon size={18} aria-hidden />
       </span>
-      <span className="kpi-tile-label">{label}</span>
       <strong className="kpi-tile-value">
         {value === null ? '—' : `${prefix}${shown}${suffix}`}
       </strong>
+      <span className="kpi-tile-label">{label}</span>
       {hint && <span className="kpi-tile-hint">{hint}</span>}
     </div>
   );
@@ -163,12 +166,12 @@ export function CompareBars({ std, wgt }: { std: number; wgt: number }) {
       <div className="cmp-row">
         <span>First scheduled</span>
         <i style={{ width: `${(std / max) * 100}%` }} className="std" />
-        <b className="mono">{std.toLocaleString('en-US')}</b>
+        <b className="num">{std.toLocaleString('en-US')}</b>
       </div>
       <div className="cmp-row">
         <span>Weighted</span>
         <i style={{ width: `${(wgt / max) * 100}%` }} className="wgt" />
-        <b className="mono">{wgt.toLocaleString('en-US')}</b>
+        <b className="num">{wgt.toLocaleString('en-US')}</b>
       </div>
     </div>
   );
@@ -227,7 +230,7 @@ export function RangeField({
     <div className="range-field">
       <div className="range-top">
         <label htmlFor={id}>{label}</label>
-        <span className="range-val mono">
+        <span className="range-val num">
           {value}
           <small>{unit}</small>
         </span>
