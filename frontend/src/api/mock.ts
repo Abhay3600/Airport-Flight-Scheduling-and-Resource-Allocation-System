@@ -207,6 +207,11 @@ function executeRun(input: RunInput, username: string, rerunOf: number | null): 
     max_delay: D,
     fairness_tolerance: input.fairness_tolerance,
     historic_weight: input.historic_weight,
+    // Mock flights carry no route data, so (as on the server) no flight is ever exempt here.
+    exemptions_on: !!input.exemptions,
+    announce_lead: input.announce_lead ?? 60,
+    exemption_radius_km: input.exemption_radius_km ?? 1000,
+    max_airborne_delay: input.max_airborne_delay ?? 60,
     rerun_of: rerunOf,
     reproducible: null,
     created_at: new Date().toISOString(),
@@ -473,6 +478,15 @@ function userFromToken(token: string | null): User | null {
   return u ? { username, role: u.role } : null;
 }
 
+// Hub picker in mock mode. The real list (with coordinates) lives on the server.
+const MOCK_AIRPORTS = ['BLR Bengaluru', 'MAA Chennai', 'HYD Hyderabad', 'COK Kochi', 'BOM Mumbai', 'DEL Delhi', 'CCU Kolkata'].map((t, i) => ({
+  airport_id: i + 1,
+  code: t.slice(0, 3),
+  name: t.slice(4),
+  lat_e6: 0,
+  lon_e6: 0,
+}));
+
 export async function mockRequest(method: string, path: string, body: unknown, token: string | null): Promise<unknown> {
   await sleep(method === 'POST' && path === '/runs' ? 900 : 150);
   const [p, query = ''] = path.split('?');
@@ -492,6 +506,7 @@ export async function mockRequest(method: string, path: string, body: unknown, t
   let m: RegExpExecArray | null;
 
   if (method === 'GET' && p === '/auth/me') return user;
+  if (method === 'GET' && p === '/airports') return MOCK_AIRPORTS;
   if (method === 'GET' && p === '/scenarios') return store.scenarios.map(summary).reverse();
   if (method === 'POST' && p === '/scenarios') {
     coordOnly();
@@ -537,6 +552,10 @@ export async function mockRequest(method: string, path: string, body: unknown, t
           max_delay: run.max_delay,
           fairness_tolerance: run.fairness_tolerance,
           historic_weight: run.historic_weight,
+          exemptions: run.exemptions_on,
+          announce_lead: run.announce_lead,
+          exemption_radius_km: run.exemption_radius_km,
+          max_airborne_delay: run.max_airborne_delay,
         },
         user.username,
         run.run_id,

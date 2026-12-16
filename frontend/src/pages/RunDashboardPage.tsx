@@ -6,10 +6,11 @@ import { ApiError } from '../api/errors';
 import type { Method, RunDetail, Schedule } from '../api/types';
 import { useAuth } from '../auth';
 import { AirlineDelayChart } from '../components/AirlineDelayChart';
+import { DistanceBandChart } from '../components/DistanceBandChart';
 import { KpiCompare, KpiSingle } from '../components/Kpi';
 import { ScheduleTable } from '../components/ScheduleTable';
 import { ErrorNotice, Loading, Notice, StatusBadge, ValidBadge } from '../components/ui';
-import { dateTime, hhmm, METHOD_LABEL, num, pct, RULE_LABEL } from '../lib/format';
+import { dateTime, finalLegKm, hhmm, METHOD_LABEL, num, pct, routeText, RULE_LABEL, slotWindow } from '../lib/format';
 import { useEntrance } from '../lib/motion';
 import { useAsync } from '../lib/useAsync';
 
@@ -91,7 +92,11 @@ function Dashboard({ run }: { run: RunDetail }) {
           </h1>
           <p className="sub">
             <Link to={`/scenarios/${run.scenario_id}`}>Scenario #{run.scenario_id}</Link> · {evText} · max delay {run.max_delay} min · tolerance{' '}
-            {run.fairness_tolerance} pp · historic weight {run.historic_weight} · by {run.username}, {dateTime(run.created_at)}
+            {run.fairness_tolerance} pp · historic weight {run.historic_weight}
+            {run.exemptions_on
+              ? ` · exemptions: airborne ${run.announce_lead} min before start or over ${num(run.exemption_radius_km ?? 0)} km, max airborne ${run.max_airborne_delay} min`
+              : ''}{' '}
+            · by {run.username}, {dateTime(run.created_at)}
           </p>
         </div>
         {isCoordinator && (
@@ -186,6 +191,9 @@ function Comparison({ run, standard, weighted }: { run: RunDetail; standard: Sch
   const overTolerance = shift > run.fairness_tolerance;
   const anyUnassigned = S.unassigned_count > 0 || W.unassigned_count > 0;
   const min = (n: number) => `${num(n)} min`;
+  const exempt = run.exempt_flight_ids ?? [];
+  const diverted = run.diverted_flight_ids ?? [];
+  const hasBands = (S.delay_per_band?.length ?? 0) > 0;
 
   return (
     <>
@@ -197,6 +205,12 @@ function Comparison({ run, standard, weighted }: { run: RunDetail; standard: Sch
         {anyUnassigned && (
           <Notice tone="info" title="Some flights could not be placed within the maximum delay.">
             Unassigned flights are left out of the delay totals, so the passenger-delay comparison is for information only in this run.
+          </Notice>
+        )}
+        {diverted.length > 0 && (
+          <Notice tone="warn" title={`${diverted.length} exempt flight${diverted.length === 1 ? '' : 's'} diverted.`}>
+            No runway slot was free within the {run.max_airborne_delay}-minute airborne limit. Diverted flights are left out of the delay totals,
+            so read the totals together with this count.
           </Notice>
         )}
         <div className="kpis">
@@ -218,6 +232,19 @@ function Comparison({ run, standard, weighted }: { run: RunDetail; standard: Sch
           <KpiCompare label="Runway utilization" standard={S.runway_utilization} weighted={W.runway_utilization} format={(n) => pct(n, 2)} lowerIsBetter={false} />
           <KpiCompare label="Runtime" standard={S.runtime_ms} weighted={W.runtime_ms} format={(n) => `${num(n)} ms`} lowerIsBetter={null} />
         </div>
+        {run.exemptions_on && (
+          <div className="kpis">
+            <KpiSingle label="Exempt flights" value={num(exempt.length)}>
+              <span className="small muted">
+                Of {run.affected_flight_ids.length} affected · {num(diverted.length)} diverted
+              </span>
+            </KpiSingle>
+            <KpiCompare label="Ground delay (held flights)" standard={S.ground_delay ?? 0} weighted={W.ground_delay ?? 0} format={min} />
+            <KpiSingle label="Airborne delay (exempt flights)" value={min(W.airborne_delay ?? 0)}>
+              <span className="small muted">The same in both re-plans</span>
+            </KpiSingle>
+          </div>
+        )}
       </section>
 
       <div className="grid-2">
@@ -236,13 +263,40 @@ function Comparison({ run, standard, weighted }: { run: RunDetail; standard: Sch
           <Unassigned run={run} schedules={[standard, weighted]} />
         </section>
       </div>
+
+      {(hasBands || run.exemptions_on) && (
+        <div className="grid-2">
+          {hasBands && (
+            <section className="card" aria-labelledby="per-distance">
+              <div className="card-head">
+                <h2 id="per-distance">Delay by distance flown</h2>
+              </div>
+              <div className="card-body">
+                <DistanceBandChart standard={S} weighted={W} />
+              </div>
+            </section>
+          )}
+          {run.exemptions_on && (
+            <section className="card" aria-labelledby="exempt-list">
+              <div className="card-head">
+                <h2 id="exempt-list">Exempt flights</h2>
+                <span className="small muted">Landed first, in arrival order, in both re-plans</span>
+              </div>
+              <ExemptFlights run={run} schedule={weighted} />
+            </section>
+          )}
+        </div>
+      )}
     </>
   );
 }
 
 function Unassigned({ run, schedules }: { run: RunDetail; schedules: Schedule[] }) {
   const flight = new Map(run.scenario.flights.map((f) => [f.flight_id, f]));
-  const rows = schedules.flatMap((s) => s.entries.filter((e) => e.runway_id === null).map((e) => ({ method: s.method, f: flight.get(e.flight_id)! })));
+  const diverted = new Set(run.diverted_flight_ids ?? []); // listed with the exempt flights instead
+  const rows = schedules.flatMap((s) =>
+    s.entries.filter((e) => e.runway_id === null && !diverted.has(e.flight_id)).map((e) => ({ method: s.method, f: flight.get(e.flight_id)! })),
+  );
   if (rows.length === 0) return <p className="empty">Every affected flight got a slot within the maximum delay.</p>;
   return (
     <div className="table-wrap">
@@ -264,6 +318,58 @@ function Unassigned({ run, schedules }: { run: RunDetail; schedules: Schedule[] 
               <td className="r num">{f.passengers}</td>
             </tr>
           ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ExemptFlights({ run, schedule }: { run: RunDetail; schedule: Schedule }) {
+  const flight = new Map(run.scenario.flights.map((f) => [f.flight_id, f]));
+  const runway = new Map(run.scenario.runways.map((r) => [r.runway_id, r.runway_name]));
+  const entry = new Map(schedule.entries.map((e) => [e.flight_id, e]));
+  const announce = run.event ? run.event.start_time - (run.announce_lead ?? 0) : null;
+  const rows = (run.exempt_flight_ids ?? []).map((id) => flight.get(id)!).sort((a, b) => a.scheduled_arrival - b.scheduled_arrival);
+  if (rows.length === 0) return <p className="empty">No affected flight was airborne or beyond the exemption distance.</p>;
+  return (
+    <div className="table-wrap tall">
+      <table>
+        <thead>
+          <tr>
+            <th>Flight</th>
+            <th>Route</th>
+            <th>Why exempt</th>
+            <th>Slot</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((f) => {
+            const e = entry.get(f.flight_id);
+            const lastDep = f.legs?.length ? f.legs[f.legs.length - 1].dep_time : null;
+            const airborne = announce !== null && lastDep !== null && lastDep <= announce;
+            const km = finalLegKm(f);
+            return (
+              <tr key={f.flight_id}>
+                <td className="mono">{f.flight_number}</td>
+                <td className="mono small">{routeText(f) ?? '—'}</td>
+                <td className="small">
+                  {airborne ? `Airborne since ${hhmm(lastDep)}` : `${num(km ?? 0)} km final leg`}
+                </td>
+                <td>
+                  {e?.runway_id == null ? (
+                    <span className="badge bad">Diverted</span>
+                  ) : (
+                    <>
+                      <span className="mono">
+                        {runway.get(e.runway_id)} {slotWindow(e.slot_start, run.scenario.bin_minutes)}
+                      </span>{' '}
+                      <span className={`num small ${e.delay ? '' : 'muted'}`}>+{e.delay}</span>
+                    </>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

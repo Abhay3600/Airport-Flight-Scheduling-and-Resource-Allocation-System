@@ -21,6 +21,11 @@ export default function RunNewPage() {
   const [maxDelay, setMaxDelay] = useState(120);
   const [tolerance, setTolerance] = useState(5);
   const [historicWeight, setHistoricWeight] = useState(3);
+  // Distance-based exemptions: flights already airborne, or from far away, can't be held on the ground.
+  const [exemptions, setExemptions] = useState(true);
+  const [announceLead, setAnnounceLead] = useState(60);
+  const [radiusKm, setRadiusKm] = useState(1000);
+  const [maxAirborne, setMaxAirborne] = useState(60);
   const [runError, setRunError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [running, setRunning] = useState(false);
@@ -38,6 +43,10 @@ export default function RunNewPage() {
   const scenario = scenarios.data?.find((s) => String(s.scenario_id) === scenarioId);
   const runwayName = useMemo(() => new Map(detail.data?.runways.map((r) => [r.runway_id, r.runway_name])), [detail.data]);
   const event = detail.data?.events.find((e) => String(e.event_id) === eventId) ?? null;
+  const hasRoutes = !!detail.data?.flights.some((f) => f.legs?.length);
+  const airborneLimit = Math.min(maxAirborne, maxDelay); // can't exceed the maximum delay
+  const canExempt = !!event && hasRoutes; // without routes no flight can qualify
+  const exemptionsOn = exemptions && canExempt;
 
   async function onSubmit(ev: FormEvent) {
     ev.preventDefault();
@@ -52,6 +61,10 @@ export default function RunNewPage() {
         max_delay: maxDelay,
         fairness_tolerance: tolerance,
         historic_weight: historicWeight,
+        exemptions: exemptionsOn,
+        announce_lead: announceLead,
+        exemption_radius_km: radiusKm,
+        max_airborne_delay: airborneLimit,
       });
       navigate(`/runs/${run.run_id}`); // UC-04 step 8: dashboard opens
     } catch (err) {
@@ -193,6 +206,26 @@ export default function RunNewPage() {
               <RangeField id="fairness_tolerance" label="Fairness tolerance" value={tolerance} min={0} max={20} step={0.5} unit="pp" hint="Max change in any airline's delay share" onChange={setTolerance} disabled={running} />
               <RangeField id="historic_weight" label="Historic-slot weight" value={historicWeight} min={1} max={10} step={0.5} unit="×" hint="Priority of historic slots in the baseline" onChange={setHistoricWeight} disabled={running} />
             </div>
+            <div className="exempt-block">
+              <label className="checkbox">
+                <input type="checkbox" checked={exemptionsOn} onChange={(e) => setExemptions(e.target.checked)} disabled={running || !canExempt} />
+                Distance-based exemptions
+              </label>
+              <p className="small muted">
+                Flights already in the air when the disruption is announced, or coming from far away, can't be held on the ground. They land first,
+                in arrival order, in both re-plans.
+              </p>
+              {event && !hasRoutes && detail.data && (
+                <Notice tone="info">This scenario has no route data, so no flight can be exempt. Create a new scenario to use exemptions.</Notice>
+              )}
+              {exemptionsOn && (
+                <div className="param-grid">
+                  <RangeField id="announce_lead" label="Announced before start" value={announceLead} min={0} max={180} step={15} unit="min" hint="Flights airborne by then are exempt" onChange={setAnnounceLead} disabled={running} />
+                  <RangeField id="exemption_radius_km" label="Exemption distance" value={radiusKm} min={0} max={3000} step={100} unit="km" hint="Final leg longer than this is exempt" onChange={setRadiusKm} disabled={running} />
+                  <RangeField id="max_airborne_delay" label="Max airborne delay" value={airborneLimit} min={15} max={maxDelay} step={15} unit="min" hint="Longer than this, an exempt flight diverts" onChange={setMaxAirborne} disabled={running} />
+                </div>
+              )}
+            </div>
             {Object.keys(fieldErrors).length > 0 && (
               <Notice tone="error">{Object.entries(fieldErrors).map(([k, v]) => `${k}: ${v}`).join(' · ')}</Notice>
             )}
@@ -230,6 +263,10 @@ export default function RunNewPage() {
             <div className="sum-row">
               <span>Historic-slot weight</span>
               <b className="mono">{historicWeight}×</b>
+            </div>
+            <div className="sum-row">
+              <span>Exemptions</span>
+              <b className="mono">{exemptionsOn ? `${num(radiusKm)} km · ${airborneLimit} min` : 'Off'}</b>
             </div>
             <div>
               <p className="eyebrow" style={{ marginBottom: 8 }}>

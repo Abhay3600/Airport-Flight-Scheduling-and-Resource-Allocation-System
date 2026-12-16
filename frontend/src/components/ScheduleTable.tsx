@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Method, RunDetail, ScheduleEntry } from '../api/types';
-import { hhmm, METHOD_LABEL } from '../lib/format';
+import { hhmm, METHOD_LABEL, routeText, slotWindow } from '../lib/format';
 
 type SortKey = 'flight' | 'scheduled' | 'passengers' | Method;
 
@@ -10,6 +10,9 @@ export function ScheduleTable({ run }: { run: RunDetail }) {
   const s = run.scenario;
   const methods = run.schedules.map((x) => x.method);
   const affected = useMemo(() => new Set(run.affected_flight_ids), [run.affected_flight_ids]);
+  const exempt = useMemo(() => new Set(run.exempt_flight_ids ?? []), [run.exempt_flight_ids]);
+  const diverted = useMemo(() => new Set(run.diverted_flight_ids ?? []), [run.diverted_flight_ids]);
+  const hasRoutes = useMemo(() => s.flights.some((f) => f.legs?.length), [s.flights]);
   const [onlyAffected, setOnlyAffected] = useState(affected.size > 0);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'scheduled', dir: 1 });
@@ -58,11 +61,12 @@ export function ScheduleTable({ run }: { run: RunDetail }) {
 
   const slot = (e: ScheduleEntry | undefined) => {
     if (!e) return <span className="muted">—</span>;
-    if (e.runway_id === null) return <span className="badge warn">Unassigned</span>;
+    if (e.runway_id === null)
+      return diverted.has(e.flight_id) ? <span className="badge bad">Diverted</span> : <span className="badge warn">Unassigned</span>;
     return (
       <>
         <span className="mono">
-          {runwayName.get(e.runway_id)} {hhmm(e.slot_start)}
+          {runwayName.get(e.runway_id)} {slotWindow(e.slot_start, s.bin_minutes)}
         </span>{' '}
         <span className={`num small ${e.delay ? '' : 'muted'}`}>+{e.delay}</span>
       </>
@@ -83,7 +87,7 @@ export function ScheduleTable({ run }: { run: RunDetail }) {
           </label>
         )}
         <span className="small muted" aria-live="polite" style={{ marginLeft: 'auto' }}>
-          {rows.length} flight{rows.length === 1 ? '' : 's'} · delay in minutes from scheduled arrival
+          {rows.length} flight{rows.length === 1 ? '' : 's'} · slots are {s.bin_minutes}-minute windows · delay in minutes from scheduled arrival
         </span>
       </div>
       <div className="table-wrap tall">
@@ -94,6 +98,7 @@ export function ScheduleTable({ run }: { run: RunDetail }) {
               <th>Airline</th>
               {header('passengers', 'Pax', true)}
               {header('scheduled', 'Scheduled')}
+              {hasRoutes && <th>Route</th>}
               {methods.map((m) => (
                 <SortableMethod key={m} method={m} render={header} />
               ))}
@@ -102,7 +107,7 @@ export function ScheduleTable({ run }: { run: RunDetail }) {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={4 + methods.length} className="empty">
+                <td colSpan={4 + (hasRoutes ? 1 : 0) + methods.length} className="empty">
                   No flights match.
                 </td>
               </tr>
@@ -116,11 +121,17 @@ export function ScheduleTable({ run }: { run: RunDetail }) {
                         H
                       </span>
                     )}
+                    {exempt.has(f.flight_id) && (
+                      <span className="badge ok" style={{ marginLeft: 6 }} title="Exempt: airborne or from far away, so it lands first">
+                        Exempt
+                      </span>
+                    )}
                     {affected.has(f.flight_id) && <span className="sr-only"> (affected)</span>}
                   </td>
                   <td className="mono">{airlineCode.get(f.airline_id)}</td>
                   <td className="r num">{f.passengers}</td>
                   <td className="num">{hhmm(f.scheduled_arrival)}</td>
+                  {hasRoutes && <td className="mono small">{routeText(f) ?? '—'}</td>}
                   {methods.map((m) => (
                     <td key={m}>{slot(byMethod.get(m)?.get(f.flight_id))}</td>
                   ))}

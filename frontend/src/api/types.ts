@@ -24,6 +24,24 @@ export interface Runway {
   declared_rate: number; // arrivals per hour
 }
 
+export interface Airport {
+  airport_id: number;
+  code: string;
+  name: string;
+  lat_e6: number;
+  lon_e6: number;
+}
+
+/** One leg of a flight's route to the hub. Times in minutes from midnight; negative = previous day. */
+export interface FlightLeg {
+  leg_no: number;
+  from_airport: string;
+  to_airport: string;
+  distance_km: number;
+  dep_time: number;
+  arr_time: number;
+}
+
 export interface Flight {
   flight_id: number;
   airline_id: number;
@@ -32,6 +50,7 @@ export interface Flight {
   seats: number;
   passengers: number;
   historic: boolean;
+  legs?: FlightLeg[]; // empty or missing for scenarios made before routes existed
 }
 
 export interface CapacityEvent {
@@ -61,6 +80,7 @@ export interface ScenarioSummary {
   run_count: number;
   total_passengers: number;
   hourly_arrivals: number[]; // arrivals per clock hour across the operating day
+  hub?: string | null; // null for scenarios made before routes existed
 }
 
 export interface ScenarioDetail extends ScenarioSummary {
@@ -68,6 +88,7 @@ export interface ScenarioDetail extends ScenarioSummary {
   runways: Runway[];
   flights: Flight[];
   events: CapacityEvent[];
+  airports?: Airport[]; // the hub and every airport on this scenario's routes
 }
 
 export interface ScenarioInput {
@@ -80,6 +101,7 @@ export interface ScenarioInput {
   bin_minutes: number;
   day_start: number;
   day_end: number;
+  hub?: string;
 }
 
 export interface EventInput {
@@ -94,7 +116,7 @@ export type Method = 'BASELINE' | 'STANDARD_RBS' | 'WEIGHTED_RBS';
 export type RunStatus = 'COMPLETED' | 'FAILED' | 'BASELINE_ONLY';
 
 export interface Violation {
-  rule_code: 'ONE_SLOT' | 'BEFORE_SCHEDULED' | 'CAPACITY' | 'CLOSED_RUNWAY' | 'MAX_DELAY' | 'UNKNOWN_REF';
+  rule_code: 'ONE_SLOT' | 'BEFORE_SCHEDULED' | 'CAPACITY' | 'CLOSED_RUNWAY' | 'MAX_DELAY' | 'UNKNOWN_REF' | 'AIRBORNE_LIMIT';
   flight_id: number | null;
   runway_id: number | null;
   detail: string;
@@ -112,6 +134,13 @@ export interface AirlineDelay {
   flight_delay: number;
 }
 
+export type DistanceBand = '<500' | '500-1000' | '>1000';
+
+export interface BandDelay {
+  band: DistanceBand;
+  flight_delay: number;
+}
+
 export interface Metrics {
   total_flight_delay: number;
   total_passenger_delay: number;
@@ -120,8 +149,13 @@ export interface Metrics {
   runtime_ms: number;
   airline_share_shift: number | null; // percentage points, weighted RBS only
   unassigned_count: number;
-  unassigned_passengers: number;
+  unassigned_passengers: number; // held flights only; diverted flights are counted apart
   delay_per_airline: AirlineDelay[];
+  exempt_count?: number;
+  diverted_count?: number;
+  ground_delay?: number; // held, assigned affected flights
+  airborne_delay?: number; // exempt, assigned flights
+  delay_per_band?: BandDelay[]; // empty when the scenario has no route data
 }
 
 export interface Schedule {
@@ -149,6 +183,10 @@ export interface RunSummary {
   rerun_of: number | null;
   reproducible: boolean | null;
   created_at: string;
+  exemptions_on?: boolean;
+  announce_lead?: number; // minutes before the disruption starts
+  exemption_radius_km?: number;
+  max_airborne_delay?: number;
 }
 
 /** List rows also carry the headline numbers (null when a method did not run). */
@@ -165,6 +203,8 @@ export interface RunDetail extends RunSummary {
   scenario: ScenarioDetail;
   event: CapacityEvent | null;
   affected_flight_ids: number[];
+  exempt_flight_ids?: number[]; // placed first, identically in both re-plans
+  diverted_flight_ids?: number[]; // exempt, but no slot within the airborne-delay limit
   schedules: Schedule[];
 }
 
@@ -174,4 +214,8 @@ export interface RunInput {
   max_delay: number;
   fairness_tolerance: number;
   historic_weight: number;
+  exemptions?: boolean;
+  announce_lead?: number;
+  exemption_radius_km?: number;
+  max_airborne_delay?: number;
 }

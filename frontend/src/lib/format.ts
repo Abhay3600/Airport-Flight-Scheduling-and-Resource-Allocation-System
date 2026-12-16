@@ -1,12 +1,18 @@
-import type { Method } from '../api/types';
+import type { DistanceBand, Flight, Method } from '../api/types';
 
-/** Minutes from midnight -> "HH:MM", with "+1d" past midnight. */
+/** Minutes from midnight -> "HH:MM", with "+1d" past midnight and "−1d" before it (e.g. a leg departing the day before). */
 export function hhmm(minutes: number | null | undefined): string {
   if (minutes === null || minutes === undefined) return '—';
   const day = Math.floor(minutes / 1440);
   const rest = ((minutes % 1440) + 1440) % 1440;
   const text = `${String(Math.floor(rest / 60)).padStart(2, '0')}:${String(rest % 60).padStart(2, '0')}`;
-  return day > 0 ? `${text} +${day}d` : text;
+  return day > 0 ? `${text} +${day}d` : day < 0 ? `${text} −${-day}d` : text;
+}
+
+/** A slot as its whole time bin, "06:45–07:00". The flight lands inside the bin, never before its scheduled time. */
+export function slotWindow(start: number | null | undefined, binMinutes: number): string {
+  if (start === null || start === undefined) return '—';
+  return `${hhmm(start)}–${hhmm(start + binMinutes)}`;
 }
 
 /** "HH:MM" (from <input type="time">) -> minutes from midnight. */
@@ -39,4 +45,21 @@ export const RULE_LABEL: Record<string, string> = {
   CLOSED_RUNWAY: 'Closed runway used',
   MAX_DELAY: 'Maximum delay exceeded',
   UNKNOWN_REF: 'Unknown flight or runway',
+  AIRBORNE_LIMIT: 'Airborne-delay limit exceeded',
+};
+
+/** "DEL → HYD → BLR", or null when the flight has no route data. */
+export function routeText(f: Flight): string | null {
+  const legs = f.legs ?? [];
+  if (!legs.length) return null;
+  return [legs[0].from_airport, ...legs.map((l) => l.to_airport)].join(' → ');
+}
+
+/** Distance of the final leg into the hub, in km. */
+export const finalLegKm = (f: Flight): number | null => (f.legs?.length ? f.legs[f.legs.length - 1].distance_km : null);
+
+export const BAND_LABEL: Record<DistanceBand, string> = {
+  '<500': 'Under 500 km',
+  '500-1000': '500–1,000 km',
+  '>1000': 'Over 1,000 km',
 };
