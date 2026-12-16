@@ -77,6 +77,12 @@ def me(user: User = Depends(current_user)) -> User:
     return user
 
 
+@read.get("/airports")
+def list_airports() -> object:
+    """[A1] Reference airports, for the hub picker."""
+    return _e1("GET", "/airports")
+
+
 @read.get("/scenarios")
 def list_scenarios() -> object:
     return _e1("GET", "/scenarios")
@@ -136,7 +142,9 @@ def rerun(run_id: int, user: User = Depends(require_coordinator), conn: sqlite3.
     if row is None:
         raise HTTPException(status_code=404, detail="Run not found")
     inp = runs.RunInput(scenario_id=row["scenario_id"], event_id=row["event_id"], max_delay=row["max_delay"],
-                        fairness_tolerance=row["fairness_tolerance"], historic_weight=row["historic_weight"])
+                        fairness_tolerance=row["fairness_tolerance"], historic_weight=row["historic_weight"],
+                        exemptions=bool(row["exemptions_on"]), announce_lead=row["announce_lead"],  # [A1] same settings
+                        exemption_radius_km=row["exemption_radius_km"], max_airborne_delay=row["max_airborne_delay"])
     try:
         new_id = runs.execute(conn, user.username, inp, rerun_of=run_id)
     except HTTPException as exc:
