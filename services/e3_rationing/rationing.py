@@ -9,6 +9,8 @@ Complexity (DAA write-up):
                 a modern Hungarian-family method), O(n^3) time with n = S + F, O(F * (S + F)) space.
   Share-constrained step: integer program solved by branch-and-bound (exponential worst case),
                 bounded by a node limit and a 20 s clock backstop.
+  [A1] Exemptions: split O(F); exempt-first greedy O(X log X + X * S) for X exempt flights. The held
+                flights then go through the same steps on the slots that are left.
 """
 
 from __future__ import annotations
@@ -21,8 +23,9 @@ from ortools.linear_solver import pywraplp
 from scipy.optimize import linear_sum_assignment
 
 from ..common import slots
+from ..common.exemptions import is_exempt
 from ..common.fairness import share_shift
-from ..common.models import Flight, RationedSchedule, RationRequest, RationResponse, ScheduleEntry, sort_entries
+from ..common.models import CapacityEvent, Flight, RationedSchedule, RationRequest, RationResponse, ScheduleEntry, sort_entries
 
 NODE_LIMIT = 200_000
 TIME_LIMIT_MS = 20_000
@@ -71,6 +74,23 @@ def prepare(req: RationRequest) -> tuple[list[Flight], list[UnitSlot], dict[int,
 
 def _eligible(f: Flight, u: UnitSlot, b: int, D: int) -> bool:
     return slots.eligible(u.start, b, f.scheduled_arrival, D)
+
+
+def split_exempt(affected: list[Flight], event: CapacityEvent, announce_lead: int, radius_km: int) -> tuple[list[Flight], list[Flight]]:
+    """[A1] PRD §5.2. Exempt = airborne at the announcement (final leg departed by then) or final leg longer
+    than the exemption radius. A flight with no route data (scenario made before A1) is held. Order is kept."""
+    exempt, held = [], []
+    for f in affected:
+        (exempt if is_exempt(f, event, announce_lead, radius_km) else held).append(f)
+    return exempt, held
+
+
+def place_exempt(exempt: list[Flight], unit: list[UnitSlot], b: int, max_airborne: int) -> tuple[dict[int, UnitSlot | None], list[UnitSlot]]:
+    """[A1] Exempt flights first, in arrival order, each on the earliest free slot within the airborne-delay limit
+    (the standard RBS rule). None = diverted. Returns the placements and the unit slots left for held flights."""
+    placed = standard_rbs(exempt, unit, b, max_airborne)
+    used = {id(u) for u in placed.values() if u is not None}
+    return placed, [u for u in unit if id(u) not in used]
 
 
 def standard_rbs(affected: list[Flight], unit: list[UnitSlot], b: int, D: int) -> dict[int, UnitSlot | None]:
@@ -124,12 +144,17 @@ def share_constrained(
     flights: dict[int, Flight],
     node_limit: int = NODE_LIMIT,
     time_limit_ms: int = TIME_LIMIT_MS,
+    fixed: dict[int, UnitSlot | None] | None = None,
 ) -> tuple[dict[int, UnitSlot | None], str, list[str]]:
     """Same assignment problem (aggregated per runway-bin) plus, for every airline a (PRD §9):
          (s_a - m) * D_tot <= D_a <= (s_a + m) * D_tot,   s_a = S_a / S_tot (standard-RBS share),
        m = tol/100 minus a 0.001 pp safety margin. This is |D_a/D_tot - s_a| <= tol/100 multiplied by D_tot,
-       so it is linear. Standard RBS always satisfies it (shift 0), so it is the starting hint."""
+       so it is linear. Standard RBS always satisfies it (shift 0), so it is the starting hint.
+       [A1] `fixed` holds the exempt flights' placements: the same in both methods, so their delay enters
+       D_a and D_tot as constants, and std_assign already includes them in S_a and S_tot."""
     big = 10 * D
+    fixed_per = airline_delays(fixed or {}, flights)
+    fixed_tot = sum(fixed_per.values())
     std_per = airline_delays(std_assign, flights)
     S_tot = sum(std_per.values())
     tol_c = round(tol * 100)
@@ -177,13 +202,13 @@ def share_constrained(
 
     if not x:  # no flight has an eligible slot: every flight is unassigned in any solution
         return {f.flight_id: None for f in affected}, "OPTIMAL", ["SHARE_CONSTRAINED"]
-    d_tot = sum(v * d for terms in D_a.values() for v, d in terms)
+    d_tot = sum(v * d for terms in D_a.values() for v, d in terms) + fixed_tot
     # |D_a / D_tot - s_a| <= tol/100, multiplied out by D_tot (linear, coefficients stay near the delay
     # values so the LP stays well conditioned). A 0.001 pp margin absorbs floating-point tolerance, so
     # the exact share shift computed afterwards never exceeds the tolerance.
     margin = (tol_c / 10000) - 0.00001
     for a in airline_ids:
-        d_a = sum(v * d for v, d in D_a.get(a, []))
+        d_a = sum(v * d for v, d in D_a.get(a, [])) + fixed_per.get(a, 0)
         s_a = std_per.get(a, 0) / S_tot if S_tot > 0 else 0.0
         solver.Add(d_a - (s_a + margin) * d_tot <= 0)
         solver.Add(d_a - (s_a - margin) * d_tot >= 0)
@@ -234,20 +259,32 @@ def ration(req: RationRequest) -> RationResponse:
     airline_ids = sorted(a.airline_id for a in s.airlines)
     affected, unit, base = prepare(req)
 
+    # [A1] Exempt flights are placed first, once, and shared by both methods; held flights use what is left.
+    t_ex = time.perf_counter()
+    fixed: dict[int, UnitSlot | None] = {}
+    held = affected
+    if req.exemptions:
+        exempt, held = split_exempt(affected, req.event, req.announce_lead, req.exemption_radius_km)
+        fixed, unit = place_exempt(exempt, unit, b, req.max_airborne_delay)
+    ex_ms = _ms(t_ex) if req.exemptions else 0
+
     t0 = time.perf_counter()
-    std = standard_rbs(affected, unit, b, D)
-    std_ms = _ms(t0)
+    std = {**fixed, **standard_rbs(held, unit, b, D)}
+    std_ms = _ms(t0) + ex_ms
 
     t1 = time.perf_counter()
-    wgt = weighted_rbs(affected, unit, b, D)
+    wgt = {**fixed, **weighted_rbs(held, unit, b, D)}
     status, flags = "OPTIMAL", []
     shift = share_shift(airline_delays(std, flights), airline_delays(wgt, flights), airline_ids)
     if shift > req.fairness_tolerance + 1e-9:
-        wgt, status, flags = share_constrained(affected, unit, b, D, req.fairness_tolerance, std, airline_ids, flights)
-    wgt_ms = _ms(t1)
+        held_wgt, status, flags = share_constrained(held, unit, b, D, req.fairness_tolerance, std, airline_ids, flights, fixed=fixed)
+        wgt = {**fixed, **held_wgt}
+    wgt_ms = _ms(t1) + ex_ms
 
     return RationResponse(
         affected_flight_ids=sorted(f.flight_id for f in affected),
         standard=RationedSchedule(entries=_entries(base, std, flights), solver_status="COMPLETED", flags=[], runtime_ms=std_ms),
         weighted=RationedSchedule(entries=_entries(base, wgt, flights), solver_status=status, flags=flags, runtime_ms=wgt_ms),
+        exempt_flight_ids=sorted(fixed),
+        diverted_flight_ids=sorted(fid for fid, u in fixed.items() if u is None),
     )
