@@ -7,10 +7,10 @@ import sqlite3
 from fastapi import Depends, FastAPI, HTTPException, Response
 
 from ..common.db import connect, db_lifespan
-from ..common.models import EventInput, Scenario, ScenarioInput, ScenarioSummary
+from ..common.models import Airport, EventInput, Scenario, ScenarioInput, ScenarioSummary
 from ..common.service_auth import field_errors, require_service_key
 from . import repo
-from .generator import generate
+from .generator import generate, route_errors
 
 app = FastAPI(title="E1 Scenario Engine", dependencies=[Depends(require_service_key)], lifespan=db_lifespan)
 
@@ -28,9 +28,19 @@ def health() -> dict[str, str]:
     return {"status": "ok", "engine": "E1"}
 
 
+@app.get("/airports", response_model=list[Airport])
+def list_airports(conn: sqlite3.Connection = Depends(db)) -> list[Airport]:
+    """[A1] Reference airports, for the hub picker."""
+    return repo.list_airports(conn)
+
+
 @app.post("/scenarios", response_model=ScenarioSummary)
 def create_scenario(inp: ScenarioInput, conn: sqlite3.Connection = Depends(db)) -> ScenarioSummary:
     gen = generate(inp)
+    # [A1] Route integrity rules (PRD §5.2) that a CHECK constraint cannot express. Nothing is saved on failure.
+    bad = [(f.flight_number, e) for f in gen.flights for e in route_errors(f.legs, gen.hub, f.scheduled_arrival)]
+    if bad:
+        raise HTTPException(status_code=422, detail=f"Route integrity rule broken, nothing was saved: {bad[0][0]}: {bad[0][1]}")
     try:
         sid = repo.insert_scenario(conn, inp, gen)
     except sqlite3.IntegrityError as exc:  # rolled back, 0 rows written

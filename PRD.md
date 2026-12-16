@@ -2,7 +2,7 @@
 
 **Team 13** · Theme 03 – Constraint-based Timetable Scheduling · Guide: Prof. Vidya Handur
 **Sources:** the team's Gate0, Gate1 and Sprint 1 submissions (kept outside this repository)
-**Status:** Approved v1 (2026-11-18).
+**Status:** Approved v1 (2026-11-18). Draft v1.1: Amendment A1 (2026-12-15) adds routes, distances and exemptions; it is marked **[A1]** below and waits for team sign-off.
 
 **Legend**
 - **DECISION:** answered by the team lead on 2026-11-18.
@@ -29,13 +29,14 @@ We will build a single-airport system that:
 | G2 (O2) | Build an integer-programming allocator that respects the hard rules and the declared capacity. |
 | G3 (O3) | Implement standard RBS and passenger-weighted RBS to reassign runway-time slots when capacity drops. |
 | G4 (O4) | Compare both methods on 7 metrics: total flight delay, total passenger delay, delay per airline, maximum single-flight delay, runway utilization, runtime and airline share shift. |
+| G5 **[A1]** | Model each arrival's route to the hub (origin, intermediate stops, leg distances) and use it for arrival timing and for distance-based exemptions in ground-delay rationing. |
 
 ### Non-Goals (from the S0 out-of-scope list, plus gaps found in review)
-- Multi-airport or network-level allocation.
+- Multi-airport or network-level allocation. **[A1]** Airports other than the hub appear only as route points. They have no capacity, slots or disruptions, and no flight is scheduled at them.
 - Real-time or live operational data.
-- Aircraft routing and rotations.
+- Aircraft rotations and choosing routes. **[A1]** Routes are input data generated with the scenario, never optimized.
 - Automatic negotiation or approval of changes with airlines, coordinators or ATC.
-- **Fuel modelling.** Fuel is mentioned in the S0 problem, but no requirement covers it.
+- **Fuel modelling.** Fuel is mentioned in the S0 problem, but no requirement covers it. **[A1]** Still a non-goal: airborne and ground delay are reported in minutes, not fuel.
 - **Full WASG rule set** (new-entrant split, year-round priority, 80/20 rule). The requirements model only a higher weight for historic flights (FR-04).
 - Departures. Only arrival runways are modelled (S0 assumption: "fixed set of arrival runways").
 - Wake-turbulence or runway separation rules (S0 risk R6: start with independent runways).
@@ -58,10 +59,10 @@ We will build a single-airport system that:
 | ID | Actor | Story | Requirements |
 |---|---|---|---|
 | UC-01 | Both | As a user, I want to log in so that only authorised users can use the system and each role sees only what it is allowed to. | FR-08, NFR-04 |
-| UC-02 | Coordinator | As a coordinator, I want to generate a synthetic scenario so that I can test without live airport data. | FR-01, FR-02 |
+| UC-02 | Coordinator | As a coordinator, I want to generate a synthetic scenario so that I can test without live airport data. **[A1]** Scenarios include airports, routes and leg distances; I choose the hub (default BLR). | FR-01, FR-02, FR-11, FR-12 |
 | UC-03 | Coordinator | As a coordinator, I want to define a capacity-drop event so that I can simulate a runway closure or reduced rate. | FR-02 |
-| UC-04 | Coordinator | As a coordinator, I want to run the baseline and both RBS methods on a scenario so that I can compare them on the same data. | FR-03 – FR-09 |
-| UC-05 | Both (Scheduler read-only) | As a coordinator or airline scheduler, I want to see both methods' results side by side so that I can judge weighted RBS and see how delay is shared across airlines. | FR-09, FR-10 |
+| UC-04 | Coordinator | As a coordinator, I want to run the baseline and both RBS methods on a scenario so that I can compare them on the same data. **[A1]** I can turn exemptions on and set the announcement lead, exemption distance and maximum airborne delay. | FR-03 – FR-09, FR-13 |
+| UC-05 | Both (Scheduler read-only) | As a coordinator or airline scheduler, I want to see both methods' results side by side so that I can judge weighted RBS and see how delay is shared across airlines. **[A1]** I also see exempt, held and diverted flights, ground vs airborne delay, and delay by distance band. | FR-09, FR-10, FR-14 |
 | UC-06 | Coordinator | As a coordinator, I want to reopen or repeat a past run so that I can check the results again later. | FR-10, NFR-02 |
 | UC-07 | Coordinator | As a coordinator, I want to delete a scenario so that I can keep the list tidy. | FR-02 |
 
@@ -83,6 +84,10 @@ All FRs are marked **Mandatory** in Gate1, which maps to **Must**. Items marked 
 | FR-08 | A token-protected API with two roles: Coordinator (full access) and Airline Scheduler (view-only). It runs the baseline and both RBS methods on a chosen scenario and event. | E4 | Must |
 | FR-09 | Independently verify every schedule and name each violation. Compute the 7 metrics for each method. | E4 | Must |
 | FR-10 | Store each run's inputs, schedules and metrics. Allow a stored run to be re-run with its seed. Show both RBS methods side by side on a dashboard, including per-airline delay and the fairness metric. | E4 | Must |
+| FR-11 **[A1]** | Store a fixed reference list of airports (code, name, coordinates from public data). Each scenario has one hub. Each flight has a route of 1–3 legs ending at the hub, with each leg's distance in whole km and its departure and arrival times. Reject routes that break the route integrity rules (§5.2). | E1 | Must |
+| FR-12 **[A1]** | Work out each flight's leg times backwards from its scheduled arrival with the shared timing rule (§5.2). Generating routes must not change any existing flight field. | E1 | Must |
+| FR-13 **[A1]** | When exemptions are on, mark affected flights as exempt (airborne at the announcement, or last departure point beyond the exemption distance) or held. Exempt flights are placed first, identically in both RBS methods; held flights are rationed by standard and weighted RBS as before. An exempt flight that cannot land within the maximum airborne delay is reported as diverted. | E3 | Must |
+| FR-14 **[A1]** | Report for each RBS schedule: exempt count, diverted count, ground-delay minutes, airborne-delay minutes and flight delay per distance band. Verify the airborne-delay limit. | E4 | Must |
 | FR-S1 | Evaluate the 5 runway-disruption scenarios, from low to extreme (Gate0, Operational Feasibility). All 5 hit one runway, starting at the scenario's busiest hour: (1) 75% of declared rate for 1 h, (2) 50% for 1 h, (3) 25% for 1 h, (4) closed for 1 h, (5) closed for 3 h. ASSUMPTION on the levels. Delivered as an evaluation script plus saved results, not a UI feature. | E4 / test | Should |
 | FR-C1 | Show the complexity analysis of E3's algorithms in the documentation (DAA course). | E3 | Should |
 
@@ -151,12 +156,67 @@ All FRs are marked **Mandatory** in Gate1, which maps to **Must**. Items marked 
 - **Token expiry:** 60 minutes. ASSUMPTION.
 - **Runway utilization differences:** both RBS methods place the affected flights into the same set of free slots. So utilization differs between them only when they leave different numbers of flights unassigned. This is expected, not a bug.
 
+### 5.2 Routes and exemptions [A1]
+
+**Airports.** A fixed list of about 20 airports with public coordinates. Default hub: BLR. India: MAA, HYD, COK, TRV, IXE, HBX, GOI, BOM, PNQ, AMD, NAG, BBI, DEL, JAI, LKO, CCU, GAU. Long-haul: DXB, DOH, SIN.
+
+**Distance.** Great-circle (haversine) distance between coordinates, rounded to whole km. Computed only in `common/geo.py`.
+
+**Timing.**
+- Leg time = `round(distance_km / 800 × 60) + 20` minutes (800 km/h cruise, plus 20 min for taxi, climb and descent).
+- Ground time at a stop = 40 min.
+- Times are integer minutes from midnight of the operating day. A negative value means the previous day.
+
+**Route generation.**
+- A second random-number generator derived from the seed is used, so today's flight data is unchanged.
+- Number of stops: 0 / 1 / 2 with probability 70% / 25% / 5%.
+- The origin is picked uniformly from the airports other than the hub.
+- Each stop must be strictly closer to the hub than the point before it, and is never the hub. Flying via the stop may make the rest of the trip at most 30% longer than flying direct (no zig-zag detours). If no such airport exists, the flight has fewer stops.
+- Leg times are worked backwards from the scheduled arrival.
+
+**Route integrity rules.**
+- Leg numbers run 1…n.
+- Each leg starts where the previous one ended, and the last leg ends at the hub.
+- No airport appears twice, and every distance is above 0.
+- The last leg's arrival equals the flight's scheduled arrival.
+- Each leg departs 40 min after the previous leg arrives.
+
+**Passengers.** The people on board the final leg, worked out as today.
+
+**Exemptions.**
+- Announcement time = `event.start_time − announce_lead`. Default lead: 60 min.
+- **Airborne:** the final leg's departure ≤ announcement time.
+- **Exempt:** an affected flight that is airborne, or whose final-leg distance is more than `exemption_radius_km` (default 1,000).
+- **Held:** an affected flight that is not exempt.
+
+**Placement with exemptions on.**
+1. Exempt flights, in (scheduled arrival, flight number) order, take the earliest free eligible slot, as in standard RBS. Both methods place them identically.
+2. If an exempt flight has no slot with delay ≤ `max_airborne_delay` (default 60; when exemptions are on it must be ≤ `max_delay`), it is **diverted**: unassigned, and counted separately from unassigned held flights.
+3. Held flights are rationed in the slots that remain, by standard RBS (arrival order) and weighted RBS (Hungarian, then the share rule if needed).
+
+**Results.**
+- **Ground delay** = total delay of held, assigned flights. **Airborne delay** = total delay of exempt, assigned flights. Together they cover the affected flights only; unaffected flights keep their baseline delay, which is neither.
+- **Unassigned vs diverted:** `unassigned_count` and `unassigned_passengers` cover held flights only; diverted flights are counted in `diverted_count`.
+- **Share shift:** the definition doesn't change (affected, assigned flights). Exempt flights are placed identically by both methods, so they enter the share rule as fixed amounts.
+- **Distance bands**, by the final leg's distance: < 500 km, 500–1,000 km, > 1,000 km.
+- Diverted flights are left out of the delay sums, as unassigned flights are.
+
+**Exemptions off** (the API default): results must match the system without this amendment exactly.
+
+**One rule, two users:** the exemption rule lives in `common/exemptions.py`. E3 uses it to place flights. The verifier uses it to work out the affected and exempt flights itself, from the scenario, baseline and settings, and checks `AIRBORNE_LIMIT` on that set, not on E3's list.
+
+**New verifier rule code:**
+
+| Code | Rule |
+|---|---|
+| `AIRBORNE_LIMIT` | An exempt flight's delay is over `max_airborne_delay`. |
+
 ## 6. Non-Functional Requirements
 
 | ID | Category | Target | MoSCoW |
 |---|---|---|---|
-| NFR-01 | Performance | "Run All" on 200 flights, 2 runways and 1 event takes **≤ 60 s** in all 5 timed runs. The E2 solver limit is 30 s and the share-constrained solver limit is 20 s. The dashboard shows each method's runtime. | Must |
-| NFR-02 | Reproducibility | The same seed and parameters give 100% identical data, schedules and metrics (runtime excluded). A re-run is compared with the stored run. | Must |
+| NFR-01 | Performance | "Run All" on 200 flights, 2 runways and 1 event takes **≤ 60 s** in all 5 timed runs. The E2 solver limit is 30 s and the share-constrained solver limit is 20 s. The dashboard shows each method's runtime. **[A1]** This also applies with exemptions on. | Must |
+| NFR-02 | Reproducibility | The same seed and parameters give 100% identical data, schedules and metrics (runtime excluded). A re-run is compared with the stored run. **[A1]** "Data" includes airports, routes and legs, and the dataset hash covers them. | Must |
 | NFR-03 | Correctness | The verifier reports 0 violations on all 3 schedules for 10 generated scenarios, and flags 100% of violations injected into 5 test schedules. | Must |
 | NFR-04 | Security | Every protected endpoint returns HTTP 401 for a missing, wrong or expired token. The DB stores only password hashes. | Must |
 | NFR-05 | Environment | ASSUMPTION: runs locally on one Windows laptop with a single start script. No cloud. | Should |
@@ -272,6 +332,11 @@ scripts/                start_all.py, init_env.py, seed_users.py, evaluate.py
 
 **ASSUMPTION:** the maximum delay default is 120 min and the fairness tolerance default is 5 pp (from Gate1 FR-07).
 
+**[A1] Additions.**
+- **E1 route generator** (§5.2): O(N · A) for N flights and A airports.
+- **E3 exempt-first placement:** O(X log X + X · S) for X exempt flights. Weighted RBS then runs on the held flights only, so the Hungarian step gets smaller. Overall complexity is unchanged; the FR-C1 write-up gets a new section.
+- **E3 share-constrained step:** exempt flights' delay is added as fixed amounts in each airline's total D_a and in D_tot.
+
 ## 10. Data Model (SQLite, from Sprint 1 ER, normalized)
 
 | Table | Columns (PK **bold**, FK *italic*) | Key constraints |
@@ -288,6 +353,14 @@ scripts/                start_all.py, init_env.py, seed_users.py, evaluate.py
 | violation | **violation_id**, *schedule_id*, rule_code, flight_id, runway_id, detail | |
 | metrics | ***schedule_id*** (PK), total_flight_delay, total_passenger_delay, max_flight_delay, runway_utilization, runtime_ms, airline_share_shift (NULL unless weighted), unassigned_count, unassigned_passengers | |
 | metrics_airline_delay | **(schedule_id, airline_id)**, flight_delay | Holds the multivalued "delay per airline" in its own table (1NF). |
+| airport **[A1]** | **airport_id**, code, name, lat_e6, lon_e6 | code UNIQUE. Coordinates stored as integer micro-degrees (deterministic). Reference rows loaded by `init_db` from `common/geo.py` (single source of truth). |
+| scenario **[A1] change** | + *hub_airport_id* | FK to airport |
+| flight_leg **[A1]** | **(flight_id, leg_no)**, *from_airport_id*, *to_airport_id*, distance_km, dep_time, arr_time | leg_no ≥ 1; distance_km > 0; arr_time > dep_time; from ≠ to; ON DELETE CASCADE with the flight |
+| run **[A1] change** | + exemptions_on, announce_lead, exemption_radius_km, max_airborne_delay, exempt_flight_ids, diverted_flight_ids (JSON lists, as affected_flight_ids) | exemptions_on IN (0,1); exemptions_on = 0 OR max_airborne_delay ≤ max_delay |
+| metrics **[A1] change** | + exempt_count, diverted_count, ground_delay, airborne_delay | |
+| metrics_band_delay **[A1]** | **(schedule_id, band)**, flight_delay | band IN ('<500','500-1000','>1000') |
+
+**[A1]** Rule checks that span several rows (legs chaining correctly, the route ending at the hub) run in E1 code, as "rate ≤ declared rate" does today.
 
 Changes from Sprint 1 that need team sign-off:
 - `bin_minutes` lives only on SCENARIO (resolves the duplication found in review, B6).
@@ -324,6 +397,14 @@ Error codes: 401 for a missing, invalid or expired token; 403 for the wrong role
 | E2 :8002 | POST `/solve`, GET `/health` | Baseline schedule plus status OPTIMAL / INFEASIBLE / TIMEOUT |
 | E3 :8003 | POST `/ration`, GET `/health` | Standard and weighted schedules, unassigned lists, airline shares, flags |
 
+**[A1] API changes.**
+- **POST `/api/scenarios`:** adds `hub` (default "BLR").
+- **GET `/api/scenarios/{id}`:** also returns `airports` and each flight's `legs`.
+- **POST `/api/runs`:** adds `exemptions` (default false), `announce_lead` (default 60), `exemption_radius_km` (default 1000) and `max_airborne_delay` (default 60).
+- **GET `/api/runs/{id}`:** also returns the four settings, `exempt_flight_ids` and `diverted_flight_ids`; each schedule's metrics add the new counts and `delay_per_band`. A re-run keeps the original's settings.
+- **New GET `/api/airports`** (any role): the reference list, for the hub picker.
+- The internal `RationRequest` gets the same four settings.
+
 ## 12. Milestones
 
 No dates are given in the source files. **ASSUMPTION:** relative weeks counted from approval. Real dates will be filled in once the team shares the gate calendar.
@@ -335,6 +416,7 @@ No dates are given in the source files. **ASSUMPTION:** relative weeks counted f
 | M2 Core method | Weighted RBS (Hungarian), share constraint, all 7 metrics, dashboard charts and schedule table | Week 4–5 |
 | M3 Security & history | JWT, roles, bcrypt, run history, re-run and reproducibility check, delete with confirm, event validation UI | Week 6 |
 | M4 Evidence | All acceptance tests, NFR timing, injected-violation tests, brute-force checks, 5-scenario evaluation, documentation | Week 7–8 |
+| M5 Routes & exemptions **[A1]** | P1 data and generator (Ayaan), P2 E3 exemptions (Pranav), P3 verifier, metrics and API (Sumit): Must. P4 UI and P5 evaluation sweep: Should. | After A1 sign-off |
 
 ## 13. Risks and Mitigations
 
@@ -346,6 +428,8 @@ No dates are given in the source files. **ASSUMPTION:** relative weeks counted f
 | R4 | Weighted RBS shifts delay onto one airline | FR-07 share constraint. The standard RBS solution is always a valid fallback. |
 | R5 | Scope creep | This PRD's Non-Goals list. Any new feature needs an FR id first. |
 | R6 | Separation rules break the assignment model | Out of scope. Runways are treated as independent. |
+| R7 **[A1]** | Scope creep toward network scheduling | The reworded non-goal: stops have no capacity, slots or disruptions. |
+| R8 **[A1]** | Database layout change | `init_db` upgrades an older database in place (adds the new column and tables), so old scenarios keep working without route data, and old runs read as "exemptions off" (their ground delay is filled in from the stored schedules). Dataset hashes now cover routes, so a new scenario never matches an old one in the "identical to scenario #X" check. Acceptable, because all data is synthetic. |
 
 ## 14. Testing Plan
 
@@ -365,6 +449,10 @@ No dates are given in the source files. **ASSUMPTION:** relative weeks counted f
 | TC-NFR-02 | 5 seeds, re-run, identical apart from runtime | Script |
 | TC-NFR-03 | Same as TC-FR-03 and TC-FR-09 | — |
 | TC-NFR-04 | Every protected endpoint × {missing, wrong, expired} token gives 401; DB contains only bcrypt hashes | API test + SQL inspection |
+| TC-FR-11 **[A1]** | Routes pass every integrity rule for 5 seeds. Invalid legs are rejected with 0 rows written. Distances match hand-calculated haversine values for 3 airport pairs (±1 km). | pytest + DB tests |
+| TC-FR-12 **[A1]** | The final leg's arrival equals the scheduled arrival. Leg times follow the timing rule. Existing flight fields are identical to before for the same seed. | pytest |
+| TC-FR-13 **[A1]** | Hand-made cases: airborne flight inside the exemption distance → exempt; flight beyond it → exempt; nearby flight not yet departed → held; no exempt flights; all flights exempt; exempt flight that can't fit → diverted; exempt flights placed identically by both methods. Exemptions off gives the same results as today on 10 seeds. | Hand-made cases + regression |
+| TC-FR-14 **[A1]** | Ground + airborne delay = total delay of the affected flights. The bands add up to the total flight delay. Diverted flights are counted apart from unassigned ones. An injected `AIRBORNE_LIMIT` violation is detected. The verifier's own exempt set equals E3's. | pytest |
 
 The frontend is tested manually against UC-01 to UC-07 with a checklist. **ASSUMPTION:** no automated UI tests, because no source file requires them.
 
@@ -381,6 +469,8 @@ The frontend is tested manually against UC-01 to UC-07 with a checklist. **ASSUM
 | Verification & metrics (FR-09, NFR-03) | 100% of injected violations are flagged; 0 false alarms; metrics match hand calculation. |
 | Runs & dashboard (FR-10, NFR-02) | Runs are saved; dashboard values match the DB; a re-run is identical (runtime excluded). |
 | Performance (NFR-01) | Demo Run All takes ≤ 60 s in 5 of 5 runs. |
+| Routes (FR-11, FR-12) **[A1]** | Valid routes are stored and invalid ones rejected; the same seed gives the same hash; arrival times are unchanged. |
+| Exemptions (FR-13, FR-14) **[A1]** | Exempt flights are placed first and identically; diverted flights are reported; the new results match hand calculation; with exemptions off, results equal the system without the amendment. |
 
 ---
 
@@ -447,3 +537,4 @@ The setup and tooling choices above already prevent the usual setup and integrat
    - historic share 0.6
    - rates {24, 30, 36}
    - operating day 06:00–22:00
+5. **[A1] Amendment sign-off:** amendment A1 needs team sign-off, and possibly approval from Prof. Handur, because it changes a non-goal. Its defaults (hub BLR, exemption distance 1,000 km, announcement lead 60 min, maximum airborne delay 60 min, 800 km/h cruise, 40 min ground time at stops, stop mix 70/25/5%, detour limit 30%) are ASSUMPTIONs.

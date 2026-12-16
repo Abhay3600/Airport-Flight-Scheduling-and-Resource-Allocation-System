@@ -83,6 +83,30 @@ The airline-share rule is a **side constraint**. With it, the problem is no long
 
 **Space.** O(V + F + B + A) for the model, plus the solver's search tree.
 
+## Step 2a — Distance-based exemptions [A1] (only when exemptions are on)
+
+Runs between step 0 and step 1 (PRD §5.2).
+
+1. **Split** (`split_exempt`). Each affected flight is exempt if its final leg had departed by the announcement time, or if that leg is longer than the exemption radius. One pass: **O(F)**.
+2. **Exempt-first placement** (`place_exempt`). This is the standard-RBS greedy on the X exempt flights, with the maximum airborne delay as the limit. A flight with no slot is diverted. Time **O(X log X + X·S)**; removing the used slots is O(S).
+3. **The held flights** (H = F − X) then go through steps 1–4 on the slots that remain. Both methods share the exempt placements, so the Hungarian matrix shrinks to H × (S' + H), with S' = S − (X − diverted).
+4. **Share-constrained step.** The exempt flights' delay enters D_a and D_tot as fixed amounts. The model has the same size bound, with H in place of F.
+
+Exemptions add at most O(F + X·S) and make the expensive steps smaller, so the overall bound below still holds. Measured on seed 42, closing the busiest runway for 3 h from the busiest hour:
+
+| Flights | Runways | Exemptions | F (affected) | X (exempt) | Diverted | Std pax-min | Wgt pax-min | Whole E3 call (ms) |
+|---|---|---|---|---|---|---|---|---|
+| 200 | 2 | off | 48 | 0 | 0 | 214,363 | 147,836 | 343 |
+| 200 | 2 | on | 48 | 18 | 0 | 221,020 | 190,180 | 56 |
+| 400 | 3 | off | 66 | 0 | 0 | 381,495 | 293,777 | 120 |
+| 400 | 3 | on | 66 | 32 | 0 | 406,807 | 383,230 | 9 |
+| 800 | 5 | off | 71 | 0 | 0 | 461,982 | 410,705 | 46 |
+| 800 | 5 | on | 71 | 32 | 10 | 298,828 | 291,922 | 21 |
+
+- **Exemptions shrink the saving.** Exempt flights are placed in arrival order in both methods, so weighted RBS has fewer flights to reorder. For 200 flights, the passenger-delay saving drops from 31% to 14%.
+- **Diverted flights are left out of the delay sums**, as unassigned flights are. That is why the 800-flight totals fall when 10 flights are diverted. Compare the methods together with the diverted counts.
+- **E3 gets faster with exemptions on**, because the Hungarian and share-constrained steps work on fewer flights.
+
 ## Overall
 
 | Step | Time | Space |
@@ -90,6 +114,7 @@ The airline-share rule is a **side constraint**. With it, the problem is no long
 | Preparation | O(N log N + R·T + S) | O(N + S) |
 | Standard RBS | O(F log F + F·S) | O(S) |
 | Weighted RBS | O(F²·(S + F)) | O(F·(S + F)) |
+| Exemptions [A1] (when on) | O(F + X log X + X·S) | O(F + S) |
 | Share check | O(F + A) | O(A) |
 | Share-constrained (only when needed) | Exponential worst case, capped by a node limit | O(F·k + B + A) |
 

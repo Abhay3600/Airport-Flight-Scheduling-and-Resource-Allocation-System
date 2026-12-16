@@ -75,3 +75,22 @@ Declared rates: RW01 24/h, RW02 30/h. Baseline: 3 flight-min, 348 pax-min, 0 vio
 | L3 | 25% for 1 h | 24.0 | 51994 | 38979 | 25.0% | 4.3746 |
 | L4 | Closed for 1 h | 24.0 | 98129 | 80371 | 18.1% | 4.7768 |
 | L5 | Closed for 3 h | 45.8 | 287835 | 215172 | 25.2% | 4.9692 |
+
+## Exemption-distance sweep [A1] — L5 (Closed for 3 h)
+
+Same disruption per seed, re-run with distance-based exemptions off and then on at each exemption distance. Announce lead 60 min, airborne limit 60 min. A flight is exempt if its final leg had left before the announcement or is longer than the exemption distance. Ground delay = held flights; airborne delay = exempt flights (the same in both re-plans). Diverted = exempt flights with no slot inside the airborne limit; they are not counted as unassigned.
+
+### Average over seeds
+
+| Exemptions | Mean affected | Mean exempt | Diverted (all seeds) | Mean std pax-min | Mean wgt pax-min | Saving | Mean ground std / wgt (min) | Mean airborne (min) | Unassigned std / wgt (all seeds) | Max share shift (pp) | Violations |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Off | 45.8 | 0.0 | 0 | 287835 | 215172 | 25.2% | 2089 / 2105 | 0 | 0 / 0 | 4.9692 | 0 |
+| 300 km | 45.8 | 42.6 | 15 | 210317 | 210171 | 0.1% | 113 / 111 | 1426 | 7 / 7 | 0.51 | 0 |
+| 500 km | 45.8 | 25.2 | 0 | 264836 | 254402 | 3.9% | 1406 / 1404 | 544 | 5 / 5 | 4.9291 | 0 |
+| 750 km | 45.8 | 21.6 | 0 | 270796 | 255342 | 5.7% | 1646 / 1648 | 393 | 2 / 2 | 4.4817 | 0 |
+| 1,000 km | 45.8 | 17.2 | 0 | 289211 | 261883 | 9.4% | 1864 / 1866 | 243 | 0 / 0 | 4.6714 | 0 |
+| 1,500 km | 45.8 | 16.0 | 0 | 287733 | 258672 | 10.1% | 1874 / 1876 | 233 | 0 / 0 | 4.6773 | 0 |
+| 2,000 km | 45.8 | 14.2 | 0 | 283667 | 252148 | 11.1% | 1872 / 1875 | 230 | 0 / 0 | 4.8574 | 0 |
+| 3,000 km | 45.8 | 14.0 | 0 | 283343 | 251584 | 11.2% | 1870 / 1873 | 230 | 0 / 0 | 4.875 | 0 |
+
+Ground and airborne delay are in flight-minutes. Diverted flights have no slot, so they drop out of the delay sums; read the delay columns alongside the diverted count. The shortest possible final leg to the hub is 268 km, so any exemption distance below that exempts every affected flight.

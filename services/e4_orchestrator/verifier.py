@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..common import slots
+from ..common.exemptions import is_exempt
 from ..common.models import CapacityEvent, Scenario, ScheduleEntry
 
 
@@ -17,12 +18,30 @@ class Violation:
     detail: str
 
 
+def affected_ids(scenario: Scenario, baseline: list[ScheduleEntry], event: CapacityEvent) -> set[int]:
+    """Baseline flights in a reduced bin of the event runway (PRD §5.1), worked out here, not taken from E3."""
+    s = scenario
+    return {
+        e.flight_id for e in baseline
+        if e.runway_id is not None and e.slot_start is not None
+        and slots.is_reduced(event, e.runway_id, slots.bin_of(e.slot_start, s.day_start, s.bin_minutes), s.day_start, s.bin_minutes)
+    }
+
+
+def exempt_ids(scenario: Scenario, baseline: list[ScheduleEntry], event: CapacityEvent, announce_lead: int, radius_km: int) -> set[int]:
+    """[A1] The exempt flights, worked out independently with the shared rule (common/exemptions.py)."""
+    flights = {f.flight_id: f for f in scenario.flights}
+    return {fid for fid in affected_ids(scenario, baseline, event) if is_exempt(flights[fid], event, announce_lead, radius_km)}
+
+
 def verify(
     scenario: Scenario,
     entries: list[ScheduleEntry],
     max_delay: int,
     event: CapacityEvent | None,
     allow_unassigned: bool,
+    exempt: frozenset[int] | set[int] = frozenset(),
+    max_airborne_delay: int | None = None,
 ) -> list[Violation]:
     s, b = scenario, scenario.bin_minutes
     flights = {f.flight_id: f for f in s.flights}
@@ -61,6 +80,9 @@ def verify(
         d = slots.delay(e.slot_start, f.scheduled_arrival)
         if d > max_delay:
             out.append(Violation("MAX_DELAY", f.flight_id, e.runway_id, f"Delay {d} min is above the {max_delay}-minute maximum."))
+        if max_airborne_delay is not None and f.flight_id in exempt and d > max_airborne_delay:  # [A1]
+            out.append(Violation("AIRBORNE_LIMIT", f.flight_id, e.runway_id,
+                                 f"Exempt flight delayed {d} min, above the {max_airborne_delay}-minute airborne limit."))
         if e.delay is not None and e.delay != d:
             out.append(Violation("UNKNOWN_REF", f.flight_id, e.runway_id, f"Reported delay {e.delay} does not match the slot ({d})."))
         used.setdefault((e.runway_id, t), []).append(f.flight_id)

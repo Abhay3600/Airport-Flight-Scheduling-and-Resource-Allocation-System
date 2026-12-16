@@ -1,5 +1,6 @@
 import { ApiError, toApiError } from './errors';
 import type {
+  Airport,
   EventInput,
   LoginResponse,
   RunDetail,
@@ -77,6 +78,7 @@ export const api = {
     request<LoginResponse>('POST', '/auth/login', { username, password }),
   me: () => request<User>('GET', '/auth/me'),
 
+  listAirports: () => request<Airport[]>('GET', '/airports'),
   listScenarios: () => request<ScenarioSummary[]>('GET', '/scenarios'),
   getScenario: (id: number) => request<ScenarioDetail>('GET', `/scenarios/${id}`),
   createScenario: (input: ScenarioInput) => request<ScenarioSummary>('POST', '/scenarios', input),

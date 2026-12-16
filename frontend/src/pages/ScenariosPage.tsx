@@ -21,6 +21,7 @@ interface FormState {
   bin_minutes: string;
   day_start: string; // HH:MM
   day_end: string;
+  hub: string; // airport code
 }
 
 // Defaults from PRD §5.1 / §9.
@@ -34,6 +35,7 @@ const DEFAULTS: FormState = {
   bin_minutes: '15',
   day_start: fromMinutes(360),
   day_end: fromMinutes(1320),
+  hub: 'BLR',
 };
 
 const PRESETS: { id: string; title: string; text: string; values: Partial<FormState> }[] = [
@@ -71,6 +73,7 @@ function toInput(f: FormState): ScenarioInput {
     bin_minutes: Number(f.bin_minutes),
     day_start: toMinutes(f.day_start),
     day_end: toMinutes(f.day_end),
+    hub: f.hub,
   };
 }
 
@@ -388,6 +391,7 @@ function NewScenarioForm({ onCancel, onCreated }: { onCancel: () => void; onCrea
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const airports = useAsync(() => api.listAirports(), []);
   const set = (k: keyof FormState) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const activePreset = PRESETS.find((p) => Object.entries(p.values).every(([k, v]) => form[k as keyof FormState] === v))?.id;
 
@@ -475,6 +479,16 @@ function NewScenarioForm({ onCancel, onCreated }: { onCancel: () => void; onCrea
           </Field>
           <Field id="day_end" label="Day end" error={errors.day_end}>
             <input type="time" {...describe('day_end', errors.day_end)} value={form.day_end} onChange={set('day_end')} />
+          </Field>
+          <Field id="hub" label="Hub airport" hint="Every flight's route ends here" error={errors.hub}>
+            <select {...describe('hub', errors.hub, true)} value={form.hub} onChange={set('hub')} disabled={!airports.data}>
+              {(airports.data ?? [{ airport_id: 0, code: form.hub, name: '', lat_e6: 0, lon_e6: 0 }]).map((a) => (
+                <option key={a.code} value={a.code}>
+                  {a.code}
+                  {a.name ? ` · ${a.name}` : ''}
+                </option>
+              ))}
+            </select>
           </Field>
         </div>
         <div className="actions" style={{ alignItems: 'center' }}>

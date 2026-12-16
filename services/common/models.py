@@ -27,6 +27,25 @@ class Runway(Strict):
     declared_rate: int = Field(gt=0)
 
 
+class Airport(Strict):
+    """[A1] Reference airport. Coordinates in integer micro-degrees (common/geo.py)."""
+    airport_id: int
+    code: str
+    name: str
+    lat_e6: int
+    lon_e6: int
+
+
+class FlightLeg(Strict):
+    """[A1] One leg of a flight's route to the hub. Times are minutes from midnight (negative = previous day)."""
+    leg_no: int = Field(ge=1)
+    from_airport: str
+    to_airport: str
+    distance_km: int = Field(gt=0)
+    dep_time: int
+    arr_time: int
+
+
 class Flight(Strict):
     flight_id: int
     airline_id: int
@@ -35,6 +54,7 @@ class Flight(Strict):
     seats: int
     passengers: int
     historic: bool
+    legs: list[FlightLeg] = Field(default_factory=list)  # [A1] empty = no route data (scenarios made before A1)
 
 
 class CapacityEvent(Strict):
@@ -56,6 +76,17 @@ class ScenarioInput(Strict):
     bin_minutes: int = 15
     day_start: int = Field(default=360, ge=0, le=1439)
     day_end: int = Field(default=1320, ge=1, le=1440)
+    hub: str = "BLR"  # [A1] airport code from common/geo.py
+
+    @field_validator("hub")
+    @classmethod
+    def _known_hub(cls, v: str) -> str:
+        from .geo import BY_CODE  # local import keeps models free of module-level dependencies
+
+        code = v.strip().upper()
+        if code not in BY_CODE:
+            raise ValueError(f"Unknown airport code. Choose one of: {', '.join(sorted(BY_CODE))}.")
+        return code
 
     @field_validator("bin_minutes")
     @classmethod
@@ -99,6 +130,7 @@ class ScenarioSummary(Strict):
     run_count: int
     total_passengers: int = 0
     hourly_arrivals: list[int] = Field(default_factory=list)  # arrivals per clock hour, day_start .. day_end
+    hub: str | None = None  # [A1] hub airport code; None for scenarios made before A1
 
 
 class Scenario(ScenarioSummary):
@@ -106,6 +138,7 @@ class Scenario(ScenarioSummary):
     runways: list[Runway]
     flights: list[Flight]
     events: list[CapacityEvent]
+    airports: list[Airport] = Field(default_factory=list)  # [A1] the hub and every airport on this scenario's routes
 
     @model_validator(mode="after")
     def _sorted(self) -> "Scenario":
@@ -113,6 +146,9 @@ class Scenario(ScenarioSummary):
         self.runways.sort(key=lambda r: r.runway_id)
         self.flights.sort(key=lambda f: (f.scheduled_arrival, f.flight_number))
         self.events.sort(key=lambda e: e.event_id)
+        self.airports.sort(key=lambda a: a.airport_id)
+        for f in self.flights:
+            f.legs.sort(key=lambda leg: leg.leg_no)
         return self
 
 
@@ -156,6 +192,18 @@ class RationRequest(Strict):
     event: CapacityEvent
     max_delay: int = Field(gt=0)
     fairness_tolerance: float = Field(ge=0, le=100)
+    # [A1] Distance-based exemptions (PRD §5.2). Off by default: results then equal the pre-A1 system.
+    exemptions: bool = False
+    announce_lead: int = Field(default=60, ge=0, le=1440)
+    exemption_radius_km: int = Field(default=1000, ge=0, le=20000)
+    max_airborne_delay: int = Field(default=60, gt=0)
+
+    @model_validator(mode="after")
+    def _airborne_within_max(self) -> "RationRequest":
+        # Checked only when exemptions are on: with them off the value is unused, and old callers stay valid.
+        if self.exemptions and self.max_airborne_delay > self.max_delay:
+            raise ValueError("max_airborne_delay must not exceed max_delay.")
+        return self
 
 
 class RationedSchedule(Strict):
@@ -169,3 +217,5 @@ class RationResponse(Strict):
     affected_flight_ids: list[int]
     standard: RationedSchedule
     weighted: RationedSchedule
+    exempt_flight_ids: list[int] = Field(default_factory=list)    # [A1] placed first, identically in both methods
+    diverted_flight_ids: list[int] = Field(default_factory=list)  # [A1] exempt, but no slot within max_airborne_delay

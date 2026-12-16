@@ -8,13 +8,14 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from ..common import geo
 from ..common.db import transaction
 from ..common.models import CapacityEvent, RationRequest, RationResponse, Scenario, ScheduleEntry, SolveRequest, SolveResponse
 from ..common.service_auth import field_error
 from . import engines, metrics
-from .verifier import verify
+from .verifier import exempt_ids, verify
 
 
 class RunInput(BaseModel):
@@ -23,6 +24,17 @@ class RunInput(BaseModel):
     max_delay: int = Field(default=120, gt=0, le=1440)
     fairness_tolerance: float = Field(default=5, ge=0, le=100)
     historic_weight: float = Field(default=3, ge=1, le=100)
+    # [A1] distance-based exemptions (PRD §5.2); off by default
+    exemptions: bool = False
+    announce_lead: int = Field(default=60, ge=0, le=1440)
+    exemption_radius_km: int = Field(default=1000, ge=0, le=20000)
+    max_airborne_delay: int = Field(default=60, gt=0, le=1440)
+
+    @model_validator(mode="after")
+    def _airborne_within_max(self) -> RunInput:
+        if self.exemptions and self.max_airborne_delay > self.max_delay:
+            raise ValueError("max_airborne_delay must not exceed max_delay when exemptions are on.")
+        return self
 
 
 @dataclass
@@ -40,6 +52,8 @@ class Outcome:
     reason: str | None = None
     affected: list[int] = field(default_factory=list)
     schedules: list[Produced] = field(default_factory=list)
+    exempt: list[int] = field(default_factory=list)    # [A1] as reported by E3
+    diverted: list[int] = field(default_factory=list)  # [A1]
 
 
 def fetch_scenario(scenario_id: int) -> Scenario:
@@ -65,13 +79,16 @@ def _produce(scenario: Scenario, event: CapacityEvent | None, inp: RunInput) -> 
         if event is None:
             out.status, out.reason = "BASELINE_ONLY", "RBS needs a capacity-drop event. Only the baseline was run."
             return out
-        req = RationRequest(scenario=scenario, baseline=sol.entries, event=event, max_delay=inp.max_delay, fairness_tolerance=inp.fairness_tolerance)
+        req = RationRequest(scenario=scenario, baseline=sol.entries, event=event, max_delay=inp.max_delay,
+                            fairness_tolerance=inp.fairness_tolerance, exemptions=inp.exemptions, announce_lead=inp.announce_lead,
+                            exemption_radius_km=inp.exemption_radius_km, max_airborne_delay=inp.max_airborne_delay)
         r3 = engines.call("e3", "POST", "/ration", req.model_dump(mode="json"))
         if r3.status_code != 200:
             out.status, out.reason = "FAILED", f"E3 rejected the request (HTTP {r3.status_code})."
             return out
         rr = RationResponse.model_validate(r3.json())
         out.affected = rr.affected_flight_ids
+        out.exempt, out.diverted = rr.exempt_flight_ids, rr.diverted_flight_ids
         out.schedules.append(Produced("STANDARD_RBS", rr.standard.entries, rr.standard.solver_status, rr.standard.flags, rr.standard.runtime_ms))
         out.schedules.append(Produced("WEIGHTED_RBS", rr.weighted.entries, rr.weighted.solver_status, rr.weighted.flags, rr.weighted.runtime_ms))
         return out
@@ -92,20 +109,29 @@ def execute(conn: sqlite3.Connection, username: str, inp: RunInput, rerun_of: in
     std = next((p for p in out.schedules if p.method == "STANDARD_RBS"), None)
     wgt = next((p for p in out.schedules if p.method == "WEIGHTED_RBS"), None)
     affected = set(out.affected)
+    # [A1] The verifier's own exempt set (shared rule, independent of E3) is what the airborne limit is checked on.
+    base = next((p.entries for p in out.schedules if p.method == "BASELINE"), [])
+    exempt_v = exempt_ids(scenario, base, event, inp.announce_lead, inp.exemption_radius_km) if (inp.exemptions and event) else set()
 
     with transaction(conn):
         run_id = conn.execute(
             """INSERT INTO run (username, scenario_id, event_id, rerun_of, seed, max_delay, fairness_tolerance, historic_weight,
-                                status, failure_reason, affected_flight_ids, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                status, failure_reason, affected_flight_ids, created_at,
+                                exemptions_on, announce_lead, exemption_radius_km, max_airborne_delay, exempt_flight_ids, diverted_flight_ids)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (username, scenario.scenario_id, inp.event_id, rerun_of, scenario.seed, inp.max_delay, inp.fairness_tolerance,
-             inp.historic_weight, out.status, out.reason, json.dumps(sorted(affected)), datetime.now(timezone.utc).isoformat()),
+             inp.historic_weight, out.status, out.reason, json.dumps(sorted(affected)), datetime.now(timezone.utc).isoformat(),
+             int(inp.exemptions), inp.announce_lead, inp.exemption_radius_km, inp.max_airborne_delay,
+             json.dumps(sorted(out.exempt)), json.dumps(sorted(out.diverted))),
         ).lastrowid
         for p in out.schedules:
             is_rbs = p.method != "BASELINE"
             sched_event = event if is_rbs else None
-            violations = verify(scenario, p.entries, inp.max_delay, sched_event, allow_unassigned=is_rbs)
-            m = metrics.compute(scenario, p.entries, sched_event, p.runtime_ms)
+            violations = verify(scenario, p.entries, inp.max_delay, sched_event, allow_unassigned=is_rbs,
+                                exempt=exempt_v if is_rbs else frozenset(),
+                                max_airborne_delay=inp.max_airborne_delay if (is_rbs and inp.exemptions) else None)
+            m = metrics.compute(scenario, p.entries, sched_event, p.runtime_ms,
+                                affected=affected if is_rbs else frozenset(), exempt=set(out.exempt) if is_rbs else frozenset())
             if p.method == "WEIGHTED_RBS" and std is not None and wgt is not None:
                 m.airline_share_shift = metrics.airline_share_shift(scenario, std.entries, wgt.entries, affected)
             sid = conn.execute(
@@ -122,10 +148,16 @@ def execute(conn: sqlite3.Connection, username: str, inp: RunInput, rerun_of: in
             )
             conn.execute(
                 """INSERT INTO metrics (schedule_id, total_flight_delay, total_passenger_delay, max_flight_delay, runway_utilization,
-                                        runtime_ms, airline_share_shift, unassigned_count, unassigned_passengers)
-                   VALUES (?,?,?,?,?,?,?,?,?)""",
+                                        runtime_ms, airline_share_shift, unassigned_count, unassigned_passengers,
+                                        exempt_count, diverted_count, ground_delay, airborne_delay)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (sid, m.total_flight_delay, m.total_passenger_delay, m.max_flight_delay, m.runway_utilization, m.runtime_ms,
-                 m.airline_share_shift, m.unassigned_count, m.unassigned_passengers),
+                 m.airline_share_shift, m.unassigned_count, m.unassigned_passengers,
+                 m.exempt_count, m.diverted_count, m.ground_delay, m.airborne_delay),
+            )
+            conn.executemany(
+                "INSERT INTO metrics_band_delay (schedule_id, band, flight_delay) VALUES (?,?,?)",
+                [(sid, band, d) for band, d in m.delay_per_band.items()],
             )
             conn.executemany(
                 "INSERT INTO metrics_airline_delay (schedule_id, airline_id, flight_delay) VALUES (?,?,?)",
@@ -137,12 +169,14 @@ def execute(conn: sqlite3.Connection, username: str, inp: RunInput, rerun_of: in
 # ------------------------------------------------------------------ reading runs
 
 RUN_FIELDS = ("run_id", "scenario_id", "event_id", "username", "seed", "max_delay", "fairness_tolerance", "historic_weight",
-              "status", "failure_reason", "rerun_of", "reproducible", "created_at")
+              "status", "failure_reason", "rerun_of", "reproducible", "created_at",
+              "exemptions_on", "announce_lead", "exemption_radius_km", "max_airborne_delay")  # [A1] settings
 
 
 def _summary(row: sqlite3.Row) -> dict:
     d = {k: row[k] for k in RUN_FIELDS}
     d["reproducible"] = None if d["reproducible"] is None else bool(d["reproducible"])
+    d["exemptions_on"] = bool(d["exemptions_on"])
     return d
 
 
@@ -186,6 +220,9 @@ def load_schedules(conn: sqlite3.Connection, run_id: int) -> list[dict]:
                 {"airline_id": r["airline_id"], "flight_delay": r["flight_delay"]}
                 for r in conn.execute("SELECT airline_id, flight_delay FROM metrics_airline_delay WHERE schedule_id=? ORDER BY airline_id", (sid,))
             ]
+            band_rows = {r["band"]: r["flight_delay"] for r in conn.execute(  # [A1]
+                "SELECT band, flight_delay FROM metrics_band_delay WHERE schedule_id=?", (sid,))}
+            metrics_json["delay_per_band"] = [{"band": b, "flight_delay": band_rows[b]} for b in geo.BANDS if b in band_rows]
         out.append({
             "schedule_id": sid,
             "method": s["method"],
@@ -215,16 +252,20 @@ def get_run(conn: sqlite3.Connection, run_id: int) -> dict:
         "scenario": scenario.model_dump(mode="json"),
         "event": event.model_dump(mode="json") if event else None,
         "affected_flight_ids": json.loads(row["affected_flight_ids"]),
+        "exempt_flight_ids": json.loads(row["exempt_flight_ids"]),      # [A1]
+        "diverted_flight_ids": json.loads(row["diverted_flight_ids"]),  # [A1]
         "schedules": load_schedules(conn, run_id),
     }
 
 
 def fingerprint(conn: sqlite3.Connection, run_id: int) -> str:
     """Everything that must be identical on a re-run (NFR-02): status, schedules, violations, metrics without runtime."""
-    row = conn.execute("SELECT status, failure_reason, affected_flight_ids FROM run WHERE run_id=?", (run_id,)).fetchone()
+    row = conn.execute("SELECT status, failure_reason, affected_flight_ids, exempt_flight_ids, diverted_flight_ids FROM run WHERE run_id=?",
+                       (run_id,)).fetchone()
     scheds = load_schedules(conn, run_id)
     for s in scheds:
         s.pop("schedule_id")
         if s["metrics"]:
             s["metrics"].pop("runtime_ms")
-    return json.dumps({"status": row["status"], "reason": row["failure_reason"], "affected": row["affected_flight_ids"], "schedules": scheds}, sort_keys=True)
+    return json.dumps({"status": row["status"], "reason": row["failure_reason"], "affected": row["affected_flight_ids"],
+                       "exempt": row["exempt_flight_ids"], "diverted": row["diverted_flight_ids"], "schedules": scheds}, sort_keys=True)

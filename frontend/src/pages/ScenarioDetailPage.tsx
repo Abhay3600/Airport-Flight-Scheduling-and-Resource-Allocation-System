@@ -6,7 +6,7 @@ import { ApiError } from '../api/errors';
 import type { ScenarioDetail } from '../api/types';
 import { useAuth } from '../auth';
 import { ErrorNotice, Field, Loading, Notice, describe } from '../components/ui';
-import { fromMinutes, hhmm, num, pct, toMinutes } from '../lib/format';
+import { finalLegKm, fromMinutes, hhmm, num, pct, routeText, toMinutes } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 export default function ScenarioDetailPage() {
@@ -32,6 +32,8 @@ export default function ScenarioDetailPage() {
 
   const totalPax = s.flights.reduce((sum, f) => sum + f.passengers, 0);
   const historic = s.flights.filter((f) => f.historic).length;
+  const hasRoutes = s.flights.some((f) => f.legs?.length);
+  const withStops = s.flights.filter((f) => (f.legs?.length ?? 0) > 1).length;
 
   return (
     <div className="stack">
@@ -40,6 +42,11 @@ export default function ScenarioDetailPage() {
         <div>
           <h1>Scenario #{s.scenario_id}</h1>
           <p className="sub">
+            {s.hub && (
+              <>
+                Hub <span className="mono">{s.hub}</span> ·{' '}
+              </>
+            )}
             Seed <span className="mono">{s.seed}</span> · {s.bin_minutes}-minute bins · {hhmm(s.day_start)}–{hhmm(s.day_end)} · hash{' '}
             <span className="mono">{s.dataset_hash.slice(0, 12)}</span>
           </p>
@@ -161,7 +168,10 @@ export default function ScenarioDetailPage() {
       <section className="card" aria-labelledby="flights">
         <div className="card-head">
           <h2 id="flights">Flights</h2>
-          <span className="small muted">Sorted by scheduled arrival</span>
+          <span className="small muted">
+            Sorted by scheduled arrival
+            {hasRoutes && ` · ${withStops} with intermediate stops`}
+          </span>
         </div>
         <div className="table-wrap tall">
           <table>
@@ -173,6 +183,9 @@ export default function ScenarioDetailPage() {
                 <th className="r">Seats</th>
                 <th className="r">Passengers</th>
                 <th>Historic</th>
+                {hasRoutes && <th>Route</th>}
+                {hasRoutes && <th className="r">Final leg</th>}
+                {hasRoutes && <th>Departs last stop</th>}
               </tr>
             </thead>
             <tbody>
@@ -184,6 +197,9 @@ export default function ScenarioDetailPage() {
                   <td className="r num">{f.seats}</td>
                   <td className="r num">{f.passengers}</td>
                   <td>{f.historic ? <span className="badge info">Historic</span> : <span className="muted">—</span>}</td>
+                  {hasRoutes && <td className="mono small">{routeText(f) ?? '—'}</td>}
+                  {hasRoutes && <td className="r num">{finalLegKm(f) !== null ? `${num(finalLegKm(f)!)} km` : '—'}</td>}
+                  {hasRoutes && <td className="num">{f.legs?.length ? hhmm(f.legs[f.legs.length - 1].dep_time) : '—'}</td>}
                 </tr>
               ))}
             </tbody>
