@@ -7,7 +7,9 @@ import type { Method, RunDetail, Schedule } from '../api/types';
 import { useAuth } from '../auth';
 import { AirlineDelayChart } from '../components/AirlineDelayChart';
 import { DistanceBandChart } from '../components/DistanceBandChart';
-import { KpiCompare, KpiSingle } from '../components/Kpi';
+import { KpiSingle } from '../components/Kpi';
+import { FairnessGauge, HeadlineCompare, MethodLegend, Scorecard } from '../components/MethodCompare';
+import { PageHero } from '../components/premium';
 import { ScheduleTable } from '../components/ScheduleTable';
 import { ErrorNotice, Loading, Notice, StatusBadge, ValidBadge } from '../components/ui';
 import { dateTime, finalLegKm, hhmm, METHOD_LABEL, num, pct, routeText, RULE_LABEL, runCode, scenarioCode, slotWindow } from '../lib/format';
@@ -72,40 +74,101 @@ function Dashboard({ run }: { run: RunDetail }) {
   }
 
   const ev = run.event;
-  const evText = ev
-    ? `${runwayName.get(ev.runway_id)} ${ev.reduced_rate === 0 ? 'closed' : `reduced to ${ev.reduced_rate}/h`} ${hhmm(ev.start_time)}–${hhmm(ev.end_time)}`
-    : 'no capacity-drop event';
 
   return (
     <div className="stack" ref={root}>
-      <BackLink />
-      <div className="page-head">
-        <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            {runCode(run.run_id)} <StatusBadge status={run.status} />
+      <PageHero
+        compact
+        title={`Run-${run.run_id}`}
+        badges={
+          <>
+            <StatusBadge status={run.status} />
             {run.rerun_of !== null &&
               (run.reproducible ? (
                 <span className="badge ok">Reproduces {runCode(run.rerun_of)}</span>
               ) : (
                 <span className="badge bad">Reproducibility failure vs {runCode(run.rerun_of)}</span>
               ))}
-          </h1>
-          <p className="sub">
-            <Link to={`/scenarios/${run.scenario_id}`}>{scenarioCode(run.scenario_id)}</Link> · {evText} · max delay {run.max_delay} min · tolerance{' '}
-            {run.fairness_tolerance} pp · historic weight {run.historic_weight}
-            {run.exemptions_on
-              ? ` · exemptions: airborne ${run.announce_lead} min before start or over ${num(run.exemption_radius_km ?? 0)} km, max airborne ${run.max_airborne_delay} min`
-              : ''}{' '}
-            · by {run.username}, {dateTime(run.created_at)}
-          </p>
-        </div>
-        {isCoordinator && (
-          <button type="button" className="btn" onClick={rerun} disabled={rerunning}>
-            {rerunning ? <span className="spinner" aria-hidden /> : <RotateCcw size={16} aria-hidden />}
-            Run again
-          </button>
-        )}
-      </div>
+          </>
+        }
+        sub={
+          <>
+            Run by <b>{run.username}</b> on <span className="num">{dateTime(run.created_at)}</span>
+          </>
+        }
+        actions={
+          isCoordinator && (
+            <button type="button" className="btn" onClick={rerun} disabled={rerunning}>
+              {rerunning ? <span className="spinner" aria-hidden /> : <RotateCcw size={16} aria-hidden />}
+              Run again
+            </button>
+          )
+        }
+        footer={
+          <dl className="run-facts">
+            <div>
+              <dt>Scenario</dt>
+              <dd>
+                <Link to={`/scenarios/${run.scenario_id}`} className="num">
+                  {scenarioCode(run.scenario_id)}
+                </Link>
+              </dd>
+            </div>
+            <div>
+              <dt>Disruption</dt>
+              <dd>
+                {ev ? (
+                  <>
+                    <span className="mono">{runwayName.get(ev.runway_id)}</span>{' '}
+                    {ev.reduced_rate === 0 ? 'closed' : <>at <span className="num">{ev.reduced_rate}</span>/h</>}{' '}
+                    <span className="num">
+                      {hhmm(ev.start_time)}–{hhmm(ev.end_time)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="muted">None</span>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Max delay</dt>
+              <dd>
+                <span className="num">{run.max_delay}</span> min
+              </dd>
+            </div>
+            <div>
+              <dt>Fairness tolerance</dt>
+              <dd>
+                <span className="num">{run.fairness_tolerance}</span> pp
+              </dd>
+            </div>
+            <div>
+              <dt>Historic weight</dt>
+              <dd>
+                <span className="num">{run.historic_weight}</span>×
+              </dd>
+            </div>
+            <div>
+              <dt>Exemptions</dt>
+              <dd
+                title={
+                  run.exemptions_on
+                    ? `Airborne ${run.announce_lead} min before start, or final leg over ${num(run.exemption_radius_km ?? 0)} km; max airborne delay ${run.max_airborne_delay} min`
+                    : undefined
+                }
+              >
+                {run.exemptions_on ? (
+                  <>
+                    <span className="num">{num(run.exemption_radius_km ?? 0)}</span> km · <span className="num">{run.max_airborne_delay}</span> min
+                  </>
+                ) : (
+                  <span className="muted">Off</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+        }
+      />
 
       {rerunError && <Notice tone="error">{rerunError}</Notice>}
       {run.rerun_of !== null && run.reproducible === false && (
@@ -188,7 +251,6 @@ function Comparison({ run, standard, weighted }: { run: RunDetail; standard: Sch
   const S = standard.metrics!;
   const W = weighted.metrics!;
   const shift = W.airline_share_shift ?? 0;
-  const overTolerance = shift > run.fairness_tolerance;
   const anyUnassigned = S.unassigned_count > 0 || W.unassigned_count > 0;
   const min = (n: number) => `${num(n)} min`;
   const exempt = run.exempt_flight_ids ?? [];
@@ -198,9 +260,14 @@ function Comparison({ run, standard, weighted }: { run: RunDetail; standard: Sch
   return (
     <>
       <section aria-labelledby="comparison" className="stack">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-          <h2 id="comparison">Standard vs passenger-weighted RBS</h2>
-          <span className="small muted">{run.affected_flight_ids.length} flights affected by the capacity drop</span>
+        <div className="mc-head">
+          <div>
+            <h2 id="comparison">Standard vs passenger-weighted RBS</h2>
+            <p className="small muted">
+              Both re-plans of the same disruption · <span className="num">{run.affected_flight_ids.length}</span> flights affected by the capacity drop
+            </p>
+          </div>
+          <MethodLegend />
         </div>
         {anyUnassigned && (
           <Notice tone="info" title="Some flights could not be placed within the maximum delay.">
@@ -213,33 +280,36 @@ function Comparison({ run, standard, weighted }: { run: RunDetail; standard: Sch
             so read the totals together with this count.
           </Notice>
         )}
-        <div className="kpis">
-          <KpiCompare label="Total passenger delay" standard={S.total_passenger_delay} weighted={W.total_passenger_delay} format={(n) => `${num(n)} pax·min`} />
-          <KpiCompare label="Total flight delay" standard={S.total_flight_delay} weighted={W.total_flight_delay} format={min} />
-          <KpiCompare label="Max single-flight delay" standard={S.max_flight_delay} weighted={W.max_flight_delay} format={min} />
-          <KpiSingle label="Airline share shift" value={`${shift.toFixed(2)} pp`} bad={overTolerance}>
-            <span className={`small ${overTolerance ? '' : 'muted'}`} style={overTolerance ? { color: 'var(--color-destructive)', fontWeight: 600 } : undefined}>
-              {overTolerance ? `Above the ${run.fairness_tolerance} pp tolerance` : `Within the ${run.fairness_tolerance} pp tolerance`}
-            </span>
-          </KpiSingle>
-          <KpiCompare
-            label="Unassigned flights"
-            standard={S.unassigned_count}
-            weighted={W.unassigned_count}
-            format={(n) => num(n)}
-            footnote={`Passengers without a slot: ${num(S.unassigned_passengers)} vs ${num(W.unassigned_passengers)}`}
+        <div className="mc-top">
+          <HeadlineCompare
+            label="Total passenger delay"
+            hint="The objective · lower is better"
+            unit="pax·min"
+            standard={S.total_passenger_delay}
+            weighted={W.total_passenger_delay}
           />
-          <KpiCompare label="Runway utilization" standard={S.runway_utilization} weighted={W.runway_utilization} format={(n) => pct(n, 2)} lowerIsBetter={false} />
-          <KpiCompare label="Runtime" standard={S.runtime_ms} weighted={W.runtime_ms} format={(n) => `${num(n)} ms`} lowerIsBetter={null} />
+          <FairnessGauge shift={shift} tolerance={run.fairness_tolerance} />
         </div>
+        <Scorecard
+          rows={[
+            { label: 'Total flight delay', hint: 'Sum of every flight’s delay', standard: S.total_flight_delay, weighted: W.total_flight_delay, format: min },
+            { label: 'Max single-flight delay', hint: 'Worst delay any one flight gets', standard: S.max_flight_delay, weighted: W.max_flight_delay, format: min },
+            ...(run.exemptions_on
+              ? [{ label: 'Ground delay', hint: 'Held flights only', standard: S.ground_delay ?? 0, weighted: W.ground_delay ?? 0, format: min }]
+              : []),
+            { label: 'Unassigned flights', hint: 'No slot within the maximum delay', standard: S.unassigned_count, weighted: W.unassigned_count, format: (n: number) => num(n) },
+            { label: 'Passengers without a slot', standard: S.unassigned_passengers, weighted: W.unassigned_passengers, format: (n: number) => num(n) },
+            { label: 'Runway utilization', hint: 'Higher is better', standard: S.runway_utilization, weighted: W.runway_utilization, format: (n: number) => pct(n, 2), lowerIsBetter: false },
+            { label: 'Runtime', hint: 'Solver time, for information', standard: S.runtime_ms, weighted: W.runtime_ms, format: (n: number) => `${num(n)} ms`, lowerIsBetter: null },
+          ]}
+        />
         {run.exemptions_on && (
           <div className="kpis">
             <KpiSingle label="Exempt flights" value={num(exempt.length)}>
               <span className="small muted">
-                Of {run.affected_flight_ids.length} affected · {num(diverted.length)} diverted
+                Of <span className="num">{run.affected_flight_ids.length}</span> affected · <span className="num">{num(diverted.length)}</span> diverted
               </span>
             </KpiSingle>
-            <KpiCompare label="Ground delay (held flights)" standard={S.ground_delay ?? 0} weighted={W.ground_delay ?? 0} format={min} />
             <KpiSingle label="Airborne delay (exempt flights)" value={min(W.airborne_delay ?? 0)}>
               <span className="small muted">The same in both re-plans</span>
             </KpiSingle>

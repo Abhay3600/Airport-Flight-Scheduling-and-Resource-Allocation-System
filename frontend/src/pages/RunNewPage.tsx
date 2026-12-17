@@ -1,11 +1,11 @@
 import { Ban, Play } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { ApiError } from '../api/errors';
-import { DayTimeline, EmptyState, MiniBars, RangeField } from '../components/premium';
+import { EmptyState, MiniBars, PageHero, RangeField, Segmented } from '../components/premium';
 import { ErrorNotice, Loading, Notice } from '../components/ui';
-import { hhmm, num, scenarioCode } from '../lib/format';
+import { eventCode, hhmm, num, scenarioCode } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 const STAGES = ['Optimised baseline', 'First-scheduled re-plan', 'Passenger-weighted re-plan', 'Independent verification'];
@@ -40,7 +40,31 @@ export default function RunNewPage() {
     setEventId(detail.data?.events[0] ? String(detail.data.events[0].event_id) : '');
   }, [detail.data]);
 
+  // Scenario list: those with a disruption first (the ones worth re-planning), newest first.
+  const [listMode, setListMode] = useState<'disrupted' | 'all'>('disrupted');
+  const pickedMode = useRef(false);
+  const sorted = useMemo(
+    () => [...(scenarios.data ?? [])].sort((a, b) => Number(b.event_count > 0) - Number(a.event_count > 0) || b.scenario_id - a.scenario_id),
+    [scenarios.data],
+  );
+  const disruptedCount = sorted.filter((s) => s.event_count > 0).length;
+  const listed = listMode === 'all' ? sorted : sorted.filter((s) => s.event_count > 0);
+
   const scenario = scenarios.data?.find((s) => String(s.scenario_id) === scenarioId);
+  // Once, on load: show every scenario if the chosen one (e.g. from ?scenario=) has no disruption, or none has.
+  useEffect(() => {
+    if (pickedMode.current || !scenarios.data || !scenarioId) return;
+    pickedMode.current = true;
+    if (!disruptedCount || (scenario && scenario.event_count === 0)) setListMode('all');
+  }, [scenarios.data, scenarioId, scenario, disruptedCount]);
+
+  const daySpan = detail.data ? detail.data.day_end - detail.data.day_start : 1;
+  const axisHours = useMemo(() => {
+    if (!detail.data) return [];
+    const hours: number[] = [];
+    for (let h = Math.ceil(detail.data.day_start / 60); h * 60 <= detail.data.day_end; h += 2) hours.push(h);
+    return hours;
+  }, [detail.data]);
   const runwayName = useMemo(() => new Map(detail.data?.runways.map((r) => [r.runway_id, r.runway_name])), [detail.data]);
   const event = detail.data?.events.find((e) => String(e.event_id) === eventId) ?? null;
   const hasRoutes = !!detail.data?.flights.some((f) => f.legs?.length);
@@ -94,13 +118,11 @@ export default function RunNewPage() {
 
   return (
     <form className="stack" onSubmit={onSubmit} noValidate aria-busy={running}>
-      <div className="page-head" style={{ marginBottom: 0 }}>
-        <div>
-          <p className="eyebrow">Workspace · Run All</p>
-          <h1>Run All</h1>
-          <p className="sub">Choose a day and a disruption. The console builds the optimised baseline, re-plans it both ways and verifies every schedule.</p>
-        </div>
-      </div>
+      <PageHero
+        compact
+        title="Run All"
+        sub="Pick a day and a disruption. The console builds the optimised baseline, re-plans it both ways and verifies every schedule."
+      />
       <ErrorNotice error={scenarios.error} />
       {runError && <Notice tone="error">{runError}</Notice>}
 
@@ -114,27 +136,48 @@ export default function RunNewPage() {
                 <h2 id="step-1">Scenario</h2>
                 <p>The simulated airport day to plan.</p>
               </div>
+              <div className="step-head-aside">
+                <Segmented
+                  label="Which scenarios to list"
+                  value={listMode}
+                  onChange={setListMode}
+                  options={[
+                    { value: 'disrupted', label: 'With disruptions', count: disruptedCount },
+                    { value: 'all', label: 'All', count: scenarios.data?.length ?? 0 },
+                  ]}
+                />
+              </div>
             </div>
-            <div className="pick-grid pick-scroll" role="radiogroup" aria-labelledby="step-1">
-              {[...(scenarios.data ?? [])]
-                .sort((a, b) => Number(b.event_count > 0) - Number(a.event_count > 0) || b.scenario_id - a.scenario_id)
-                .map((s) => (
+            <div className="opt-list opt-scroll" role="radiogroup" aria-labelledby="step-1">
+              {listed.length === 0 && (
+                <p className="empty" style={{ padding: '28px 16px' }}>
+                  No scenario has a disruption yet. Switch to All, or add an event on a scenario page.
+                </p>
+              )}
+              {listed.map((s) => (
                 <button
                   key={s.scenario_id}
                   type="button"
                   role="radio"
                   aria-checked={String(s.scenario_id) === scenarioId}
-                  className="pick"
+                  className="opt-row sc-row"
                   disabled={running}
                   onClick={() => setScenarioId(String(s.scenario_id))}
                 >
-                  <span className="pick-title">
+                  <span className="opt-dot" aria-hidden />
+                  <span className="opt-main">
                     <b>{scenarioCode(s.scenario_id)}</b>
-                    <span>seed {s.seed}</span>
+                    <span className="opt-meta">
+                      {s.hub && <span className="mono">{s.hub}</span>}
+                      <span>
+                        <span className="num">{s.n_flights}</span> arrivals · <span className="num">{s.n_runways}</span> runways ·{' '}
+                        <span className="num">{num(s.total_passengers ?? 0)}</span> pax
+                      </span>
+                    </span>
                   </span>
-                  <MiniBars values={s.hourly_arrivals ?? []} firstHour={Math.floor(s.day_start / 60)} height={34} label={`Arrival profile of scenario ${s.scenario_id}`} />
-                  <span className="pick-sub">
-                    {s.n_flights} arrivals · {s.n_runways} runways · {s.event_count} events
+                  <MiniBars values={s.hourly_arrivals ?? []} firstHour={Math.floor(s.day_start / 60)} height={28} label={`Arrival profile of scenario ${s.scenario_id}`} />
+                  <span className={`badge ${s.event_count ? 'warn' : 'neutral'}`}>
+                    <span className="num">{s.event_count}</span> event{s.event_count === 1 ? '' : 's'}
                   </span>
                 </button>
               ))}
@@ -154,36 +197,68 @@ export default function RunNewPage() {
             {detail.loading && !detail.data ? (
               <Loading label="Loading events…" />
             ) : (
-              <div className="pick-grid" role="radiogroup" aria-labelledby="step-2">
-                {detail.data?.events.map((e) => (
-                  <button
-                    key={e.event_id}
-                    type="button"
-                    role="radio"
-                    aria-checked={String(e.event_id) === eventId}
-                    className="pick"
-                    disabled={running}
-                    onClick={() => setEventId(String(e.event_id))}
-                  >
-                    <span className="pick-title">
-                      <b>{runwayName.get(e.runway_id)}</b>
-                      <span>{e.reduced_rate === 0 ? 'Closed' : `Cut to ${e.reduced_rate}/h`}</span>
+              detail.data && (
+                <div className="opt-list" role="radiogroup" aria-labelledby="step-2">
+                  {/* hour axis shared by every event row */}
+                  <div className="ev-row ev-axis" aria-hidden>
+                    <span />
+                    <span />
+                    <span className="ev-track">
+                      {axisHours.map((h) => (
+                        <span key={h} className="ev-tick" style={{ left: `${((h * 60 - detail.data!.day_start) / daySpan) * 100}%` }}>
+                          {String(h).padStart(2, '0')}
+                        </span>
+                      ))}
                     </span>
-                    <DayTimeline dayStart={detail.data!.day_start} dayEnd={detail.data!.day_end} start={e.start_time} end={e.end_time} closed={e.reduced_rate === 0} />
-                    <span className="pick-sub">
-                      {hhmm(e.start_time)}–{hhmm(e.end_time)} · {e.end_time - e.start_time} min{e.reason ? ` · ${e.reason}` : ''}
+                    <span />
+                  </div>
+                  {detail.data.events.map((e) => (
+                    <button
+                      key={e.event_id}
+                      type="button"
+                      role="radio"
+                      aria-checked={String(e.event_id) === eventId}
+                      className="opt-row ev-row"
+                      disabled={running}
+                      onClick={() => setEventId(String(e.event_id))}
+                    >
+                      <span className="opt-dot" aria-hidden />
+                      <span className="opt-main">
+                        <b className="num">{eventCode(e.event_id)}</b>
+                        <span className="opt-meta">
+                          <span className="mono">{runwayName.get(e.runway_id)}</span>
+                          {e.reason && <span className="ev-reason">{e.reason}</span>}
+                        </span>
+                      </span>
+                      <span className="ev-track">
+                        <span
+                          className={`ev-win${e.reduced_rate === 0 ? ' closed' : ''}`}
+                          style={{
+                            left: `${((e.start_time - detail.data!.day_start) / daySpan) * 100}%`,
+                            width: `${Math.max(((e.end_time - e.start_time) / daySpan) * 100, 1.5)}%`,
+                          }}
+                        />
+                      </span>
+                      <span className="ev-when">
+                        <span className="num">
+                          {hhmm(e.start_time)}–{hhmm(e.end_time)}
+                        </span>
+                        {e.reduced_rate === 0 ? <span className="badge bad">Closed</span> : <span className="badge warn"><span className="num">{e.reduced_rate}</span>/h</span>}
+                      </span>
+                    </button>
+                  ))}
+                  <button type="button" role="radio" aria-checked={eventId === ''} className="opt-row ev-row" disabled={running} onClick={() => setEventId('')}>
+                    <span className="opt-dot" aria-hidden />
+                    <span className="opt-main">
+                      <b>No disruption</b>
+                      <span className="opt-meta">Baseline only</span>
+                    </span>
+                    <span className="ev-none">
+                      <Ban size={14} aria-hidden /> Re-planning needs a capacity drop
                     </span>
                   </button>
-                ))}
-                <button type="button" role="radio" aria-checked={eventId === ''} className="pick" disabled={running} onClick={() => setEventId('')}>
-                  <span className="pick-title">
-                    <b>No disruption</b>
-                  </span>
-                  <span className="pick-sub" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <Ban size={15} aria-hidden /> Baseline only. Re-planning needs a capacity drop.
-                  </span>
-                </button>
-              </div>
+                </div>
+              )
             )}
             {scenario && (
               <p className="small" style={{ marginTop: 12 }}>
@@ -247,9 +322,18 @@ export default function RunNewPage() {
             <div className="sum-row">
               <span>Disruption</span>
               <b>
-                {event
-                  ? `${runwayName.get(event.runway_id)} ${event.reduced_rate === 0 ? 'closed' : `at ${event.reduced_rate}/h`} ${hhmm(event.start_time)}–${hhmm(event.end_time)}`
-                  : 'None (baseline only)'}
+                {event ? (
+                  <>
+                    <span className="num">{eventCode(event.event_id)}</span> · <span className="mono">{runwayName.get(event.runway_id)}</span>{' '}
+                    {event.reduced_rate === 0 ? 'closed' : <>at <span className="num">{event.reduced_rate}</span>/h</>}
+                    <br />
+                    <span className="num">
+                      {hhmm(event.start_time)}–{hhmm(event.end_time)}
+                    </span>
+                  </>
+                ) : (
+                  'None (baseline only)'
+                )}
               </b>
             </div>
             <div className="sum-row">

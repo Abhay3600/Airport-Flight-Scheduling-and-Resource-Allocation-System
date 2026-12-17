@@ -34,16 +34,22 @@ export function useCountUp(value: number, decimals = 0): string {
 export function PageHero({
   eyebrow,
   title,
+  badges,
   sub,
   actions,
   children,
+  footer,
   compact = false,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
+  /** Badges shown on the title line, after the title. */
+  badges?: ReactNode;
   sub?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
+  /** Replaces the KPI row under the title (e.g. a facts strip). */
+  footer?: ReactNode;
   /** Smaller band with side-by-side KPI tiles. */
   compact?: boolean;
 }) {
@@ -51,13 +57,21 @@ export function PageHero({
     <section className={`hero-band${compact ? ' compact' : ''}`}>
       <div className="hero-band-top">
         <div>
-          <p className="eyebrow">{eyebrow}</p>
-          <h1>{title}</h1>
+          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+          {badges ? (
+            <div className="hero-title-row">
+              <h1>{title}</h1>
+              {badges}
+            </div>
+          ) : (
+            <h1>{title}</h1>
+          )}
           {sub && <p className="hero-sub">{sub}</p>}
         </div>
         {actions && <div className="actions">{actions}</div>}
       </div>
       {children && <div className="kpi-row">{children}</div>}
+      {footer}
     </section>
   );
 }
@@ -153,25 +167,6 @@ export function DayTimeline({
       <div className="day-tl-axis">
         <span>{hhmm(dayStart)}</span>
         <span>{hhmm(dayEnd)}</span>
-      </div>
-    </div>
-  );
-}
-
-/** Standard vs weighted passenger delay as two proportional bars. */
-export function CompareBars({ std, wgt }: { std: number; wgt: number }) {
-  const max = Math.max(std, wgt, 1);
-  return (
-    <div className="cmp-bars" role="img" aria-label={`Passenger delay: first scheduled ${std}, passenger-weighted ${wgt}`}>
-      <div className="cmp-row">
-        <span>First scheduled</span>
-        <i style={{ width: `${(std / max) * 100}%` }} className="std" />
-        <b className="num">{std.toLocaleString('en-US')}</b>
-      </div>
-      <div className="cmp-row">
-        <span>Weighted</span>
-        <i style={{ width: `${(wgt / max) * 100}%` }} className="wgt" />
-        <b className="num">{wgt.toLocaleString('en-US')}</b>
       </div>
     </div>
   );

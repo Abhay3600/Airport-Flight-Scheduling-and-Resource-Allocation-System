@@ -1,13 +1,14 @@
-import { Activity, BadgeCheck, CheckCircle2, History, Play, RotateCcw, Search, TrendingDown } from 'lucide-react';
+import { Activity, BadgeCheck, CheckCircle2, ChevronRight, History, Play, RotateCcw, Search, TrendingDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../api/client';
 import type { RunListItem, RunStatus } from '../api/types';
 import { useAuth } from '../auth';
-import { CompareBars, EmptyState, KpiTile, PageHero, Segmented } from '../components/premium';
+import { DeltaPill } from '../components/MethodCompare';
+import { EmptyState, KpiTile, PageHero, Segmented } from '../components/premium';
 import { ErrorNotice, Loading, Notice, StatusBadge } from '../components/ui';
-import { dateTime, eventCode, num, runCode, scenarioCode } from '../lib/format';
+import { eventCode, num, runCode, scenarioCode } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 type Filter = 'ALL' | RunStatus;
@@ -93,7 +94,7 @@ export default function RunHistoryPage() {
   return (
     <div className="stack">
       <PageHero
-        eyebrow="Workspace · Run history"
+        compact
         title="Run history"
         sub={`Every stored plan, its trade-offs and its verification${isCoordinator ? '. Re-run any of them to prove it reproduces.' : '.'}`}
         actions={
@@ -147,27 +148,23 @@ export default function RunHistoryPage() {
                   <h2 id="trend-title">Passenger delay saved per run</h2>
                   <p className="small muted">Passenger-weighted vs first-scheduled re-planning, completed runs in order.</p>
                 </div>
-                <span className="badge ok">Best {Math.max(...trend.map((t) => t.saving))}%</span>
+                <span className="trend-best">
+                  Best <b className="num">{Math.max(...trend.map((t) => t.saving))}%</b>
+                </span>
               </div>
               <div className="trend-box" role="img" aria-label={`Passenger delay saved per run: ${trend.map((t) => `${t.run} ${t.saving}%`).join(', ')}`}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={trend} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#2f6bff" stopOpacity={0.28} />
-                        <stop offset="100%" stopColor="#2f6bff" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
+                  <LineChart data={trend} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="#e8edf3" />
                     <XAxis dataKey="run" tick={{ fill: 'rgb(13 33 44 / 0.5)', fontSize: 11 }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fill: 'rgb(13 33 44 / 0.5)', fontSize: 11 }} axisLine={false} tickLine={false} unit="%" width={44} />
-                    <ReferenceLine y={0} stroke="rgb(13 33 44 / 0.35)" strokeDasharray="4 4" />
+                    <ReferenceLine y={0} stroke="rgb(13 33 44 / 0.3)" strokeDasharray="4 4" />
                     <Tooltip
-                      contentStyle={{ borderRadius: 12, border: '1px solid #d7e2ea', fontSize: 13 }}
-                      formatter={(v: number, k: string) => (k === 'saving' ? [`${v}%`, 'Passenger delay saved'] : [`${v} pp`, 'Share shift'])}
+                      contentStyle={{ borderRadius: 10, border: '1px solid #d7e2ea', fontSize: 13 }}
+                      formatter={(v: number) => [`${v}%`, 'Passenger delay saved']}
                     />
-                    <Area type="monotone" dataKey="saving" stroke="#2f6bff" strokeWidth={2.5} fill="url(#trend-fill)" dot={{ r: 3, fill: '#2f6bff' }} isAnimationActive={false} />
-                  </AreaChart>
+                    <Line type="linear" dataKey="saving" stroke="#0d212c" strokeWidth={1.75} dot={{ r: 3, fill: '#ffffff', stroke: '#0d212c', strokeWidth: 1.5 }} activeDot={{ r: 4 }} isAnimationActive={false} />
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
             </section>
@@ -199,16 +196,42 @@ export default function RunHistoryPage() {
               <EmptyState icon={Search} title="No runs match" text="Try another status or clear the search." />
             </div>
           ) : (
-            <div className="run-list">
-              {groups.map(([day, items]) => (
-                <div key={day} className="run-list">
-                  <p className="day-label">{day}</p>
-                  {items.map((r) => (
-                    <RunCard key={r.run_id} r={r} canRerun={isCoordinator} busy={busyId === r.run_id} disabled={busyId !== null} onRerun={() => rerun(r.run_id)} />
+            <section className="card rh-card" aria-label="Runs">
+              <div className="table-wrap">
+                <table className="rh-table">
+                  <thead>
+                    <tr>
+                      <th>Run</th>
+                      <th>Status</th>
+                      <th className="r">
+                        Passenger delay <span className="rh-th-sub">standard → weighted, pax·min</span>
+                      </th>
+                      <th className="r">Change</th>
+                      <th className="r">Share shift</th>
+                      <th className="r">Time</th>
+                      <th className="r">
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  {groups.map(([day, items]) => (
+                    <tbody key={day}>
+                      <tr className="rh-day">
+                        <th colSpan={7} scope="colgroup">
+                          {day}
+                          <span>
+                            <span className="num">{items.length}</span> run{items.length === 1 ? '' : 's'}
+                          </span>
+                        </th>
+                      </tr>
+                      {items.map((r) => (
+                        <RunRow key={r.run_id} r={r} canRerun={isCoordinator} busy={busyId === r.run_id} disabled={busyId !== null} onRerun={() => rerun(r.run_id)} />
+                      ))}
+                    </tbody>
                   ))}
-                </div>
-              ))}
-            </div>
+                </table>
+              </div>
+            </section>
           )}
         </>
       )}
@@ -216,62 +239,69 @@ export default function RunHistoryPage() {
   );
 }
 
-function RunCard({ r, canRerun, busy, disabled, onRerun }: { r: RunListItem; canRerun: boolean; busy: boolean; disabled: boolean; onRerun: () => void }) {
-  const s = saving(r);
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+function RunRow({ r, canRerun, busy, disabled, onRerun }: { r: RunListItem; canRerun: boolean; busy: boolean; disabled: boolean; onRerun: () => void }) {
+  const hasCompare = r.std_passenger_delay !== null && r.wgt_passenger_delay !== null;
   const overTol = r.share_shift !== null && r.share_shift > r.fairness_tolerance;
+  const note = r.status === 'BASELINE_ONLY' ? 'No disruption event, baseline only' : (r.failure_reason ?? 'No re-plan in this run');
   return (
-    <article className={`run-card st-${r.status}`}>
-      <div>
-        <div className="run-id">
-          <Link to={`/runs/${r.run_id}`}>{runCode(r.run_id)}</Link>
-          <StatusBadge status={r.status} />
-        </div>
-        <div className="run-meta">
-          {scenarioCode(r.scenario_id)} · {r.event_id !== null ? eventCode(r.event_id) : 'no event'} · {r.username}
-          <br />
-          {dateTime(r.created_at)}
-          {r.runtime_ms !== null && <> · {num(r.runtime_ms)} ms</>}
-        </div>
-      </div>
-
-      <div>
-        {r.std_passenger_delay !== null && r.wgt_passenger_delay !== null ? (
-          <CompareBars std={r.std_passenger_delay} wgt={r.wgt_passenger_delay} />
-        ) : (
-          <p className="run-note">{r.failure_reason ?? 'No re-plan in this run.'}</p>
-        )}
-      </div>
-
-      <div className="run-fair">
-        {s !== null ? (
-          <>
-            <span>Passenger delay saved</span>
-            <strong className={s > 0 ? 'good-t' : undefined}>{s > 0 ? '−' : ''}{Math.abs(s).toFixed(1)}%</strong>
-            <span className={`badge ${overTol ? 'bad' : 'neutral'}`} style={{ justifySelf: 'start' }}>
-              Share shift {r.share_shift?.toFixed(2)} / {r.fairness_tolerance} pp
-            </span>
-          </>
-        ) : (
-          <span>max delay {r.max_delay} min · tolerance {r.fairness_tolerance} pp</span>
-        )}
-        {r.rerun_of !== null && (
-          <span className={`badge ${r.reproducible ? 'ok' : 'bad'}`} style={{ justifySelf: 'start' }}>
-            {r.reproducible ? `Reproduces ${runCode(r.rerun_of)}` : `Differs from ${runCode(r.rerun_of)}`}
-          </span>
-        )}
-      </div>
-
-      <div className="actions">
-        <Link className="btn sm" to={`/runs/${r.run_id}`}>
-          Open
+    <tr>
+      <td>
+        <Link to={`/runs/${r.run_id}`} className="rh-run num">
+          {runCode(r.run_id)}
         </Link>
-        {canRerun && (
-          <button type="button" className="btn sm" onClick={onRerun} disabled={disabled} aria-label={`Re-run run ${r.run_id}`}>
-            {busy ? <span className="spinner" aria-hidden /> : <RotateCcw size={15} aria-hidden />}
-            Re-run
-          </button>
-        )}
-      </div>
-    </article>
+        <span className="rh-sub num">
+          {scenarioCode(r.scenario_id)}
+          {r.event_id !== null && <> · {eventCode(r.event_id)}</>}
+          {r.rerun_of !== null && (
+            <span className={r.reproducible ? 'rh-ok' : 'rh-bad'}>
+              {' '}
+              · {r.reproducible ? 'reproduces' : 'differs from'} {runCode(r.rerun_of)}
+            </span>
+          )}
+        </span>
+      </td>
+      <td>
+        <StatusBadge status={r.status} />
+      </td>
+      {hasCompare ? (
+        <>
+          <td className="r num rh-pair">
+            <span className="rh-std">{num(r.std_passenger_delay!)}</span>
+            <span className="rh-arrow" aria-label="to">→</span>
+            <b>{num(r.wgt_passenger_delay!)}</b>
+          </td>
+          <td className="r">
+            <DeltaPill standard={r.std_passenger_delay!} weighted={r.wgt_passenger_delay!} format={(n) => `${num(n)} pax·min`} />
+          </td>
+          <td className={`r num${overTol ? ' rh-over' : ''}`} title={`Tolerance ${r.fairness_tolerance} pp`}>
+            {r.share_shift?.toFixed(2)} pp
+          </td>
+        </>
+      ) : (
+        <td colSpan={3} className="r rh-note">
+          {note}
+        </td>
+      )}
+      <td className="r">
+        <span className="num">{timeOf(r.created_at)}</span>
+        <span className="rh-sub" title={r.runtime_ms !== null ? `Solver time ${num(r.runtime_ms)} ms` : undefined}>
+          {r.username}
+        </span>
+      </td>
+      <td className="r">
+        <div className="rh-actions">
+          {canRerun && (
+            <button type="button" className="icon-btn" onClick={onRerun} disabled={disabled} aria-label={`Re-run ${runCode(r.run_id)}`} title="Re-run">
+              {busy ? <span className="spinner" aria-hidden /> : <RotateCcw size={15} aria-hidden />}
+            </button>
+          )}
+          <Link className="icon-btn" to={`/runs/${r.run_id}`} aria-label={`Open ${runCode(r.run_id)}`} title="Open">
+            <ChevronRight size={17} aria-hidden />
+          </Link>
+        </div>
+      </td>
+    </tr>
   );
 }
