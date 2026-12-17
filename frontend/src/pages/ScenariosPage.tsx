@@ -168,7 +168,6 @@ export default function ScenariosPage() {
           icon={TriangleAlert}
           label="Disruption events"
           value={data ? totals.events : null}
-          tone="warn"
           hint={totals.events ? `in ${totals.disrupted} scenario${totals.disrupted === 1 ? '' : 's'}` : 'none added yet'}
         />
       </PageHero>
