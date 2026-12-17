@@ -1,12 +1,13 @@
-import { ArrowLeft, Play, Plus, X } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { ArrowLeft, Building2, Plane, PlaneLanding, Play, Plus, Users, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { ApiError } from '../api/errors';
 import type { ScenarioDetail } from '../api/types';
 import { useAuth } from '../auth';
+import { KpiTile, PageHero } from '../components/premium';
 import { ErrorNotice, Field, Loading, Notice, describe } from '../components/ui';
-import { eventCode, finalLegKm, fromMinutes, hhmm, num, pct, routeText, scenarioCode, toMinutes } from '../lib/format';
+import { eventCode, finalLegKm, fromMinutes, hhmm, num, pct, routeText, toMinutes } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 export default function ScenarioDetailPage() {
@@ -37,41 +38,51 @@ export default function ScenarioDetailPage() {
 
   return (
     <div className="stack">
-      <BackLink />
-      <div className="page-head">
-        <div>
-          <h1>{scenarioCode(s.scenario_id)}</h1>
-          <p className="sub">
-            {s.hub && (
-              <>
-                Hub <span className="mono">{s.hub}</span> ·{' '}
-              </>
-            )}
-            Seed <span className="num">{s.seed}</span> · {s.bin_minutes}-minute bins · {hhmm(s.day_start)}–{hhmm(s.day_end)} · hash{' '}
-            <span className="mono">{s.dataset_hash.slice(0, 12)}</span>
-          </p>
-        </div>
-        {isCoordinator && (
-          <Link className="btn primary" to={`/runs/new?scenario=${s.scenario_id}`}>
-            <Play size={18} aria-hidden /> Run All on this scenario
-          </Link>
-        )}
-      </div>
+      <PageHero
+        compact
+        title={`Scenario-${s.scenario_id}`}
+        actions={
+          isCoordinator && (
+            <Link className="btn primary" to={`/runs/new?scenario=${s.scenario_id}`}>
+              <Play size={18} aria-hidden /> Run All on this scenario
+            </Link>
+          )
+        }
+      >
+        <KpiTile
+          icon={Plane}
+          label="Flights"
+          value={s.flights.length}
+          hint={
+            <>
+              <span className="num">{historic}</span> historic (<span className="num">{pct((historic / Math.max(1, s.flights.length)) * 100, 0)}</span>)
+            </>
+          }
+        />
+        <KpiTile
+          icon={Users}
+          label="Passengers"
+          value={totalPax}
+          hint={
+            <>
+              <span className="num">{pct(s.load_factor * 100, 0)}</span> load factor
+            </>
+          }
+        />
+        <KpiTile icon={Building2} label="Airlines" value={s.airlines.length} hint={s.airlines.map((a) => a.airline_code).join(' · ')} />
+        <KpiTile
+          icon={PlaneLanding}
+          label="Runways"
+          value={s.runways.length}
+          hint={
+            <>
+              <span className="num">{num(s.runways.reduce((sum, r) => sum + r.declared_rate, 0))}</span> arrivals/h declared
+            </>
+          }
+        />
+      </PageHero>
 
-      {s.identical_to !== null && (
-        <Notice tone="info">Identical to {scenarioCode(s.identical_to)}: same seed and inputs, same dataset hash.</Notice>
-      )}
-
-      <div className="stats">
-        <Stat label="Flights" value={num(s.flights.length)} />
-        <Stat label="Passengers" value={num(totalPax)} />
-        <Stat label="Historic flights" value={`${historic} (${pct((historic / Math.max(1, s.flights.length)) * 100, 0)})`} />
-        <Stat label="Airlines" value={String(s.airlines.length)} />
-        <Stat label="Runways" value={String(s.runways.length)} />
-        <Stat label="Load factor" value={pct(s.load_factor * 100, 0)} />
-      </div>
-
-      <div className="grid-2">
+      <div className="grid-2 even">
         <section className="card" aria-labelledby="runways">
           <div className="card-head">
             <h2 id="runways">Runways</h2>
@@ -101,7 +112,7 @@ export default function ScenarioDetailPage() {
         <section className="card" aria-labelledby="events">
           <div className="card-head">
             <h2 id="events">Capacity-drop events</h2>
-            {isCoordinator && !showEvent && (
+            {isCoordinator && (
               <button
                 type="button"
                 className="btn sm"
@@ -119,17 +130,16 @@ export default function ScenarioDetailPage() {
               <Notice tone="success">Event saved.</Notice>
             </div>
           )}
-          {showEvent && (
-            <EventForm
-              scenario={s}
-              onCancel={() => setShowEvent(false)}
-              onSaved={(updated) => {
-                setData(updated);
-                setShowEvent(false);
-                setSavedEvent(true);
-              }}
-            />
-          )}
+          <EventDialog
+            open={showEvent}
+            scenario={s}
+            onClose={() => setShowEvent(false)}
+            onSaved={(updated) => {
+              setData(updated);
+              setShowEvent(false);
+              setSavedEvent(true);
+            }}
+          />
           {s.events.length === 0 ? (
             <p className="empty">No events. Standard and weighted RBS need one; without it, only the baseline runs.</p>
           ) : (
@@ -170,7 +180,12 @@ export default function ScenarioDetailPage() {
           <h2 id="flights">Flights</h2>
           <span className="small muted">
             Sorted by scheduled arrival
-            {hasRoutes && ` · ${withStops} with intermediate stops`}
+            {hasRoutes && (
+              <>
+                {' · '}
+                <span className="num">{withStops}</span> with intermediate stops
+              </>
+            )}
           </span>
         </div>
         <div className="table-wrap tall">
@@ -218,12 +233,39 @@ function BackLink() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function EventDialog({
+  open,
+  scenario,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  scenario: ScenarioDetail;
+  onClose: () => void;
+  onSaved: (s: ScenarioDetail) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  const close = () => {
+    if (!busy) onClose();
+  };
   return (
-    <div className="card stat">
-      <div className="label">{label}</div>
-      <div className="value">{value}</div>
-    </div>
+    <dialog
+      ref={ref}
+      className="form-dialog event-dialog"
+      aria-labelledby="new-event"
+      onCancel={(e) => (e.preventDefault(), close())}
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
+      {/* Mounted only while open, so every opening starts from the defaults. */}
+      {open && <EventForm scenario={scenario} onCancel={close} onSaved={onSaved} onBusy={setBusy} />}
+    </dialog>
   );
 }
 
@@ -231,10 +273,12 @@ function EventForm({
   scenario,
   onCancel,
   onSaved,
+  onBusy,
 }: {
   scenario: ScenarioDetail;
   onCancel: () => void;
   onSaved: (s: ScenarioDetail) => void;
+  onBusy: (busy: boolean) => void;
 }) {
   const first = scenario.runways[0];
   const [runwayId, setRunwayId] = useState(String(first?.runway_id ?? ''));
@@ -244,7 +288,11 @@ function EventForm({
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyState] = useState(false);
+  const setBusy = (b: boolean) => {
+    setBusyState(b);
+    onBusy(b);
+  };
   const runway = scenario.runways.find((r) => String(r.runway_id) === runwayId);
 
   // UC-03 exception flows, checked before sending; the server checks them again.
@@ -281,6 +329,7 @@ function EventForm({
         reduced_rate: Number(rate),
         reason: reason.trim(),
       });
+      setBusy(false);
       onSaved(updated);
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors);
@@ -290,13 +339,20 @@ function EventForm({
   }
 
   return (
-    <form className="card-body stack" onSubmit={onSubmit} noValidate style={{ borderBottom: '1px solid var(--color-border)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3>New capacity-drop event</h3>
-        <button type="button" className="btn sm ghost" onClick={onCancel} aria-label="Close event form">
+    <form className="form-dialog-inner" onSubmit={onSubmit} noValidate>
+      <div className="form-dialog-head">
+        <div>
+          <h2 id="new-event">New capacity-drop event</h2>
+          <p className="small muted">
+            Lower a runway's rate for part of the day, between <span className="num">{hhmm(scenario.day_start)}</span> and{' '}
+            <span className="num">{hhmm(scenario.day_end)}</span>.
+          </p>
+        </div>
+        <button type="button" className="btn sm ghost" onClick={onCancel} disabled={busy} aria-label="Close">
           <X size={18} aria-hidden />
         </button>
       </div>
+      <div className="form-dialog-body stack">
       {formError && <Notice tone="error">{formError}</Notice>}
       <div className="form-grid">
         <Field id="runway_id" label="Runway" error={errors.runway_id}>
@@ -321,13 +377,14 @@ function EventForm({
           <input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={120} />
         </Field>
       </div>
-      <div className="actions">
-        <button type="submit" className="btn primary" disabled={busy}>
-          {busy && <span className="spinner" aria-hidden />}
-          Save event
-        </button>
+      </div>
+      <div className="form-dialog-actions">
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>
           Cancel
+        </button>
+        <button type="submit" className="btn primary" disabled={busy}>
+          {busy ? <span className="spinner" aria-hidden /> : <Plus size={17} aria-hidden />}
+          Save event
         </button>
       </div>
     </form>
